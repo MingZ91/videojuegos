@@ -1,0 +1,41 @@
+:root {
+  /* Refined dark archive palette */
+  --bg-page: #0d1117;
+  --bg-surface: #151b23;
+  --bg-elevated: #1b232e;
+  --bg-input: #11161d;
+
+  --text-primary: #eef2f6;
+  --text-muted: #9aa6b5;
+  --text-on-accent: #0d1117;
+
+  --accent: #e5a93c;
+  --accent-hover: #f0b952;
+  --accent-subtle: rgba(229, 169, 60, 0.14);
+
+  --danger: #e05d5d;
+  --danger-subtle: rgba(224, 93, 93, 0.14);
+
+  --border-subtle: rgba(238, 242, 246, 0.1);
+  --border-strong: rgba(238, 242, 246, 0.2);
+  --border-focus: rgba(229, 169, 60, 0.65);
+
+  /* Typography: max 2 font families, strict 3-size body scale */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --text-brand: 1.5rem;
+  --text-heading: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-sm: 0.8125rem;
+
+  /* Spacing and radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --container-max: 1280px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-normal: 220ms;
+}
