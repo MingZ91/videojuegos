@@ -84,6 +84,7 @@ export const DEFAULT_PLATFORMS = [
   'PlayStation 5',
   'PlayStation 4',
   'Xbox Series X/S',
+  'Nintendo Switch 2',
   'Nintendo Switch',
   'Steam Deck',
   'Retro',
