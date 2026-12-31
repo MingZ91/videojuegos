@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
-import { searchCoversApi } from '../api/gamesApi';
+import { useCoverSearch } from '../hooks/useCoverSearch';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import {
   DEFAULT_GENRES,
   DEFAULT_PLATFORMS,
+  getTodayIso,
   type AssistantDraft,
-  type CoverCandidate,
   type Game,
   type GameInput,
   type GameStatus,
 } from '../types';
+import { CoverCandidatePicker } from './CoverCandidatePicker';
 import { StarRating } from './StarRating';
 
 interface GameFormModalProps {
@@ -18,14 +20,6 @@ interface GameFormModalProps {
   targetStatus?: GameStatus;
   onClose: () => void;
   onSave: (input: GameInput, id?: string) => Promise<void>;
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export function GameFormModal({
@@ -82,76 +76,23 @@ export function GameFormModal({
     initialGame?.coverUrl ?? initialDraft?.coverUrl ?? '',
   );
 
-  const [candidates, setCandidates] = useState<CoverCandidate[]>([]);
-  const [searchingCovers, setSearchingCovers] = useState(false);
-  const [coverStatus, setCoverStatus] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>('');
 
-  const manualCoverTouchedRef = useRef<boolean>(
-    Boolean(initialGame?.coverUrl || initialDraft?.coverUrl),
-  );
-  const abortRef = useRef<AbortController | null>(null);
+  const {
+    candidates,
+    searchingCovers,
+    coverStatus,
+    runCoverSearch,
+    markCoverTouched,
+  } = useCoverSearch({
+    title,
+    autoSearch: !isEditing,
+    initialManualCoverTouched: Boolean(initialGame?.coverUrl || initialDraft?.coverUrl),
+    onAutoSelectCover: setCoverUrl,
+  });
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
-
-  async function runCoverSearch(query: string, autoPickFirst: boolean) {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setCandidates([]);
-      setCoverStatus('');
-      return;
-    }
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setSearchingCovers(true);
-    setCoverStatus('Buscando portadas...');
-    try {
-      const results = await searchCoversApi(trimmed, controller.signal);
-      setCandidates(results);
-      if (results.length === 0) {
-        setCoverStatus('No se encontraron portadas automáticas. Puedes pegar una URL abajo.');
-      } else {
-        setCoverStatus(`Se encontraron ${results.length} portadas. Pulsa una para elegirla.`);
-        if (autoPickFirst && !manualCoverTouchedRef.current) {
-          setCoverUrl(results[0].coverUrl);
-        }
-      }
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      setCoverStatus('No se pudo conectar con el buscador de portadas.');
-    } finally {
-      if (abortRef.current === controller) {
-        setSearchingCovers(false);
-      }
-    }
-  }
-
-  // Automatic cover lookup while typing a new game title
-  useEffect(() => {
-    if (isEditing) return;
-    const trimmed = title.trim();
-    if (trimmed.length < 3) return;
-
-    const timer = window.setTimeout(() => {
-      void runCoverSearch(trimmed, true);
-    }, 550);
-
-    return () => window.clearTimeout(timer);
-  }, [title, isEditing]);
-
-  useEffect(() => {
-    return () => abortRef.current?.abort();
-  }, []);
+  useEscapeKey(onClose);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -427,29 +368,15 @@ export function GameFormModal({
                 {coverStatus && <span className="field__hint">{coverStatus}</span>}
               </div>
 
-              {candidates.length > 0 && (
-                <div className="cover-candidates" role="listbox" aria-label="Portadas encontradas">
-                  {candidates.map((item) => {
-                    const selected = coverUrl === item.coverUrl;
-                    return (
-                      <button
-                        key={item.coverUrl}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        title={`${item.title} (${item.source})`}
-                        className={`cover-option ${selected ? 'cover-option--selected' : ''}`}
-                        onClick={() => {
-                          manualCoverTouchedRef.current = true;
-                          setCoverUrl(item.coverUrl);
-                        }}
-                      >
-                        <img src={item.coverUrl} alt={item.title} loading="lazy" />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <CoverCandidatePicker
+                candidates={candidates}
+                selectedUrl={coverUrl}
+                ariaLabel="Portadas encontradas"
+                onSelect={(url) => {
+                  markCoverTouched();
+                  setCoverUrl(url);
+                }}
+              />
 
               <div className="cover-preview-row">
                 <div className="cover-preview-thumb">
@@ -470,7 +397,7 @@ export function GameFormModal({
                     placeholder="https://..."
                     value={coverUrl}
                     onChange={(e) => {
-                      manualCoverTouchedRef.current = true;
+                      markCoverTouched();
                       setCoverUrl(e.target.value);
                     }}
                   />

@@ -1,26 +1,17 @@
-export interface CoverCandidate {
-  title: string;
-  coverUrl: string;
-  source: 'Steam' | 'Wikipedia';
-}
+import { fetchWithTimeout } from './http.js';
+import type { CoverCandidate } from '../shared/types.js';
+
+export type { CoverCandidate };
 
 const FETCH_TIMEOUT_MS = 4500;
+const USER_AGENT = 'VideojuegosArchive/1.0 (local personal library)';
 
-async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      ...init,
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'VideojuegosArchive/1.0 (local personal library)',
-        ...(init?.headers ?? {}),
-      },
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+function fetchCoverResource(
+  url: string,
+  init?: RequestInit,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<Response> {
+  return fetchWithTimeout(url, { ...init, userAgent: USER_AGENT }, timeoutMs);
 }
 
 async function resolveSteamVerticalCover(appId: number, fallbackUrl: string): Promise<string> {
@@ -31,7 +22,7 @@ async function resolveSteamVerticalCover(appId: number, fallbackUrl: string): Pr
 
   for (const url of candidates) {
     try {
-      const res = await fetchWithTimeout(url, { method: 'HEAD' }, 2500);
+      const res = await fetchCoverResource(url, { method: 'HEAD' }, 2500);
       if (res.ok) return url;
     } catch {
       // Try next candidate
@@ -43,7 +34,7 @@ async function resolveSteamVerticalCover(appId: number, fallbackUrl: string): Pr
 async function searchSteamCovers(query: string): Promise<CoverCandidate[]> {
   try {
     const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&l=spanish&cc=ES`;
-    const res = await fetchWithTimeout(url);
+    const res = await fetchCoverResource(url);
     if (!res.ok) return [];
 
     const data = (await res.json()) as {
@@ -83,7 +74,7 @@ async function searchWikipediaCovers(query: string): Promise<CoverCandidate[]> {
       `&gsrsearch=${encodeURIComponent(searchTerm)}&gsrlimit=6` +
       `&prop=pageimages&piprop=thumbnail|original&pithumbsize=600&pilicense=any&format=json&origin=*`;
 
-    const res = await fetchWithTimeout(url);
+    const res = await fetchCoverResource(url);
     if (!res.ok) return [];
 
     const data = (await res.json()) as {

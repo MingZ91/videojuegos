@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { formatPlayedDate, getAverageRating, type Game } from '../types';
+import {
+  formatPlatformGenre,
+  formatPlayedDate,
+  getAverageRating,
+  type Game,
+} from '../types';
 import { StarRating } from './StarRating';
 
 interface GameCardProps {
@@ -12,8 +17,7 @@ export function GameCard({ game, onSelect }: GameCardProps) {
   const isUpcoming = game.status === 'upcoming';
   const average = getAverageRating(game.ratings);
   const showImage = Boolean(game.coverUrl) && !imgFailed;
-  const genre = (game.genre ?? '').trim();
-  const platformMeta = genre ? `${game.platform} · ${genre}` : game.platform;
+  const platformMeta = formatPlatformGenre(game.platform, game.genre);
 
   return (
     <button

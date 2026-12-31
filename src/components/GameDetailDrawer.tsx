@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Pencil, Trash2, X } from 'lucide-react';
-import { formatPlayedDate, getAverageRating, type Game } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
+import {
+  formatPlatformGenre,
+  formatPlayedDate,
+  getAverageRating,
+  type Game,
+} from '../types';
 import { StarRating } from './StarRating';
 
 interface GameDetailDrawerProps {
@@ -25,21 +31,14 @@ export function GameDetailDrawer({
   const isUpcoming = game.status === 'upcoming';
   const average = getAverageRating(game.ratings);
   const showImage = Boolean(game.coverUrl) && !imgFailed;
-  const genre = (game.genre ?? '').trim();
-  const platformLine = genre ? `${game.platform} · ${genre}` : game.platform;
+  const platformLine = formatPlatformGenre(game.platform, game.genre);
 
   useEffect(() => {
     setImgFailed(false);
     setConfirmingDelete(false);
   }, [game.id]);
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   async function handleConfirmDelete() {
     setDeleting(true);

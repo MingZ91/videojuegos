@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Loader2, Send, Star, X } from 'lucide-react';
+import { Loader2, Send, X } from 'lucide-react';
 import { sendAssistantTurnApi } from '../api/gamesApi';
-import {
-  DEFAULT_GENRES,
-  DEFAULT_PLATFORMS,
-  formatPlayedDate,
-  type AssistantDraft,
-  type AssistantField,
-  type AssistantMessage,
-  type CoverCandidate,
-  type GameInput,
+import { useEscapeKey } from '../hooks/useEscapeKey';
+import type {
+  AssistantDraft,
+  AssistantField,
+  AssistantMessage,
+  CoverCandidate,
+  GameInput,
 } from '../types';
+import { AssistantQuickControls } from './assistant/AssistantQuickControls';
+import { AssistantSummaryPanel } from './assistant/AssistantSummaryPanel';
 
 interface GameAssistantModalProps {
   onClose: () => void;
@@ -22,9 +22,6 @@ const INITIAL_ASSISTANT_MESSAGE: AssistantMessage = {
   role: 'assistant',
   content: '¿Qué videojuego has jugado?',
 };
-
-const QUICK_PLATFORMS = DEFAULT_PLATFORMS.filter((platform) => platform !== 'Otra');
-const QUICK_GENRES = DEFAULT_GENRES.filter((genre) => genre !== 'Otro');
 
 const INPUT_PLACEHOLDERS: Record<AssistantField | 'confirm', string> = {
   title: 'Escribe el título del videojuego...',
@@ -94,15 +91,7 @@ export function GameAssistantModal({
   const isBusy = sending || saving;
   const hasDraftPreview = Boolean(draft.title?.trim());
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, saving]);
+  useEscapeKey(onClose, !saving);
 
   useEffect(() => {
     return () => abortRef.current?.abort();
@@ -196,118 +185,6 @@ export function GameAssistantModal({
     void submitMessage(inputValue);
   }
 
-  function renderQuickControls() {
-    if (nextField === 'gameplay' || nextField === 'story' || nextField === 'music') {
-      return (
-        <div className="assistant-quick" role="group" aria-label="Valoración rápida">
-          {[1, 2, 3, 4, 5].map((score) => (
-            <button
-              key={score}
-              type="button"
-              className="assistant-quick__btn assistant-quick__btn--rating tabular"
-              disabled={isBusy}
-              onClick={() => void submitMessage(String(score))}
-            >
-              <span>{score}</span>
-              <Star
-                size={14}
-                className="star-rating__star--filled"
-                fill="currentColor"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
-          ))}
-        </div>
-      );
-    }
-
-    if (nextField === 'playedDate') {
-      return (
-        <div className="assistant-quick" role="group" aria-label="Fecha rápida">
-          {['Hoy', 'Ayer'].map((option) => (
-            <button
-              key={option}
-              type="button"
-              className="assistant-quick__btn"
-              disabled={isBusy}
-              onClick={() => void submitMessage(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      );
-    }
-
-    if (nextField === 'platform') {
-      return (
-        <div className="assistant-quick" role="group" aria-label="Plataformas habituales">
-          {QUICK_PLATFORMS.map((platform) => (
-            <button
-              key={platform}
-              type="button"
-              className="assistant-quick__btn"
-              disabled={isBusy}
-              onClick={() => void submitMessage(platform)}
-            >
-              {platform}
-            </button>
-          ))}
-        </div>
-      );
-    }
-
-    if (nextField === 'genre') {
-      return (
-        <div className="assistant-quick" role="group" aria-label="Tipos de juego habituales">
-          {QUICK_GENRES.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              className="assistant-quick__btn"
-              disabled={isBusy}
-              onClick={() => void submitMessage(genre)}
-            >
-              {genre}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="assistant-quick__btn"
-            disabled={isBusy}
-            onClick={() => void submitMessage('Omitir')}
-          >
-            Omitir
-          </button>
-        </div>
-      );
-    }
-
-    if (nextField === 'notes') {
-      return (
-        <div className="assistant-quick" role="group" aria-label="Opciones de notas">
-          <button
-            type="button"
-            className="assistant-quick__btn"
-            disabled={isBusy}
-            onClick={() => void submitMessage('Omitir')}
-          >
-            Omitir notas
-          </button>
-        </div>
-      );
-    }
-
-    return null;
-  }
-
-  const ratingRows: Array<{ label: string; value?: number }> = [
-    { label: 'Jugabilidad', value: draft.ratings?.gameplay },
-    { label: 'Historia', value: draft.ratings?.story },
-    { label: 'Música', value: draft.ratings?.music },
-  ];
-
   return (
     <div
       className="backdrop backdrop--center"
@@ -377,7 +254,11 @@ export function GameAssistantModal({
             )}
 
             <div className="assistant-composer">
-              {renderQuickControls()}
+              <AssistantQuickControls
+                nextField={nextField}
+                disabled={isBusy}
+                onSelect={(value) => void submitMessage(value)}
+              />
 
               <form className="assistant-input-bar" onSubmit={handleFormSubmit}>
                 <input
@@ -409,121 +290,15 @@ export function GameAssistantModal({
           </section>
 
           {hasDraftPreview && (
-            <aside className="assistant-summary" aria-label="Resumen del videojuego">
-              <div className="assistant-summary__content">
-                <div className="assistant-summary__hero">
-                  <div className="assistant-summary__cover">
-                    {draft.coverUrl ? (
-                      <img src={draft.coverUrl} alt={`Portada de ${draft.title}`} />
-                    ) : (
-                      <div className="game-card__placeholder">
-                        <span className="assistant-summary__placeholder-title">{draft.title}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="assistant-summary__meta">
-                    <h3 className="assistant-summary__title">{draft.title}</h3>
-                    {(draft.platform || draft.genre) && (
-                      <p className="assistant-summary__line">
-                        {[draft.platform, draft.genre].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                    {draft.playedDate && (
-                      <p className="assistant-summary__line tabular">
-                        {formatPlayedDate(draft.playedDate)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="assistant-summary__section">
-                  <span className="field__label">Valoraciones</span>
-                  <div className="assistant-ratings">
-                    {ratingRows.map((row) => (
-                      <div key={row.label} className="assistant-ratings__row">
-                        <span className="assistant-ratings__label">{row.label}</span>
-                        {row.value ? (
-                          <span className="assistant-ratings__value tabular">
-                            <span>{row.value}/5</span>
-                            <Star
-                              size={13}
-                              className="star-rating__star--filled"
-                              fill="currentColor"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        ) : (
-                          <span className="assistant-ratings__pending">Pendiente</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {draft.notes && (
-                  <div className="assistant-summary__section">
-                    <span className="field__label">Notas</span>
-                    <p className="assistant-summary__notes">{draft.notes}</p>
-                  </div>
-                )}
-
-                {coverCandidates.length > 1 && (
-                  <div className="assistant-summary__section">
-                    <span className="field__label">Elegir otra portada</span>
-                    <div
-                      className="assistant-cover-candidates"
-                      role="listbox"
-                      aria-label="Portadas candidatas"
-                    >
-                      {coverCandidates.map((candidate) => {
-                        const selected = draft.coverUrl === candidate.coverUrl;
-                        return (
-                          <button
-                            key={candidate.coverUrl}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            title={`${candidate.title} (${candidate.source})`}
-                            className={`cover-option ${selected ? 'cover-option--selected' : ''}`}
-                            disabled={isBusy}
-                            onClick={() =>
-                              setDraft((prev) => ({ ...prev, coverUrl: candidate.coverUrl }))
-                            }
-                          >
-                            <img src={candidate.coverUrl} alt={candidate.title} loading="lazy" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {readyToSave && (
-                <div className="assistant-summary__footer">
-                  <button
-                    type="button"
-                    className="btn-primary assistant-summary__confirm"
-                    disabled={saving || sending}
-                    onClick={() => void saveDraft(draft)}
-                  >
-                    {saving ? (
-                      <>
-                        <Loader2 size={16} className="assistant-spinner" aria-hidden="true" />
-                        <span>Guardando...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check size={16} aria-hidden="true" />
-                        <span>Confirmar y añadir juego</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </aside>
+            <AssistantSummaryPanel
+              draft={draft}
+              coverCandidates={coverCandidates}
+              readyToSave={readyToSave}
+              isBusy={isBusy}
+              saving={saving}
+              onSelectCover={(coverUrl) => setDraft((prev) => ({ ...prev, coverUrl }))}
+              onConfirmSave={() => void saveDraft(draft)}
+            />
           )}
         </div>
       </div>
