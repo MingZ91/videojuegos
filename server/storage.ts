@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { getSupabaseClient, isSupabaseConfigured } from './supabase.js';
 
 export interface GameRatings {
   gameplay: number;
@@ -30,6 +31,49 @@ export interface GameInput {
   coverUrl?: string;
 }
 
+interface SupabaseGameRow {
+  id: string;
+  title: string;
+  platform: string;
+  played_date: string;
+  rating_gameplay: number;
+  rating_story: number;
+  rating_music: number;
+  notes: string | null;
+  cover_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(id: string): boolean {
+  return UUID_REGEX.test(id);
+}
+
+export function getStorageMode(): 'supabase' | 'json' {
+  return isSupabaseConfigured() ? 'supabase' : 'json';
+}
+
+function mapRowToGameRecord(row: SupabaseGameRow): GameRecord {
+  return {
+    id: row.id,
+    title: row.title,
+    platform: row.platform,
+    playedDate: row.played_date,
+    ratings: {
+      gameplay: clampRating(row.rating_gameplay),
+      story: clampRating(row.rating_story),
+      music: clampRating(row.rating_music),
+    },
+    notes: row.notes ?? '',
+    coverUrl: row.cover_url ?? '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'games.json');
@@ -43,7 +87,7 @@ async function ensureDataFile(): Promise<void> {
   }
 }
 
-export async function readGames(): Promise<GameRecord[]> {
+async function readGamesFromJson(): Promise<GameRecord[]> {
   await ensureDataFile();
   const raw = await fs.readFile(DATA_FILE, 'utf-8');
   try {
@@ -52,6 +96,24 @@ export async function readGames(): Promise<GameRecord[]> {
   } catch {
     return [];
   }
+}
+
+export async function readGames(): Promise<GameRecord[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('games')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+
+    return (data ?? []).map((row) => mapRowToGameRecord(row as SupabaseGameRow));
+  }
+
+  return readGamesFromJson();
 }
 
 async function writeGames(games: GameRecord[]): Promise<void> {
@@ -111,10 +173,39 @@ export function validateGameInput(body: unknown): { ok: true; data: GameInput } 
 }
 
 export async function createGame(input: GameInput): Promise<GameRecord> {
-  const games = await readGames();
   const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const supabase = getSupabaseClient();
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('games')
+      .insert({
+        id,
+        title: input.title,
+        platform: input.platform,
+        played_date: input.playedDate,
+        rating_gameplay: input.ratings.gameplay,
+        rating_story: input.ratings.story,
+        rating_music: input.ratings.music,
+        notes: input.notes ?? '',
+        cover_url: input.coverUrl ?? '',
+        created_at: now,
+        updated_at: now,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return mapRowToGameRecord(data as SupabaseGameRow);
+  }
+
+  const games = await readGamesFromJson();
   const record: GameRecord = {
-    id: crypto.randomUUID(),
+    id,
     title: input.title,
     platform: input.platform,
     playedDate: input.playedDate,
@@ -130,7 +221,41 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
 }
 
 export async function updateGame(id: string, input: GameInput): Promise<GameRecord | null> {
-  const games = await readGames();
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    if (!isValidUuid(id)) {
+      return null;
+    }
+
+    const { data, error } = await supabase
+      .from('games')
+      .update({
+        title: input.title,
+        platform: input.platform,
+        played_date: input.playedDate,
+        rating_gameplay: input.ratings.gameplay,
+        rating_story: input.ratings.story,
+        rating_music: input.ratings.music,
+        notes: input.notes ?? '',
+        cover_url: input.coverUrl ?? '',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    return mapRowToGameRecord(data as SupabaseGameRow);
+  }
+
+  const games = await readGamesFromJson();
   const index = games.findIndex((g) => g.id === id);
   if (index === -1) return null;
 
@@ -150,7 +275,27 @@ export async function updateGame(id: string, input: GameInput): Promise<GameReco
 }
 
 export async function deleteGame(id: string): Promise<boolean> {
-  const games = await readGames();
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    if (!isValidUuid(id)) {
+      return false;
+    }
+
+    const { data, error } = await supabase
+      .from('games')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    return Boolean(data);
+  }
+
+  const games = await readGamesFromJson();
   const next = games.filter((g) => g.id !== id);
   if (next.length === games.length) return false;
   await writeGames(next);
