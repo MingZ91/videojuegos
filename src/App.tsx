@@ -11,13 +11,14 @@ import { GameDetailDrawer } from './components/GameDetailDrawer';
 import { GameFormModal } from './components/GameFormModal';
 import { GameGrid } from './components/GameGrid';
 import { Header } from './components/Header';
-import type { AssistantDraft, Game, GameInput, SortOption } from './types';
+import type { AssistantDraft, Game, GameInput, GameStatus, SortOption } from './types';
 
 export function App() {
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [activeTab, setActiveTab] = useState<GameStatus>('played');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
@@ -27,6 +28,7 @@ export function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<Game | null>(null);
   const [formDraft, setFormDraft] = useState<AssistantDraft | null>(null);
+  const [formTargetStatus, setFormTargetStatus] = useState<GameStatus>('played');
 
   useEffect(() => {
     let active = true;
@@ -48,17 +50,29 @@ export function App() {
     };
   }, []);
 
+  const playedGames = useMemo(
+    () => games.filter((g) => g.status !== 'upcoming'),
+    [games],
+  );
+
+  const upcomingGames = useMemo(
+    () => games.filter((g) => g.status === 'upcoming'),
+    [games],
+  );
+
+  const sectionGames = activeTab === 'upcoming' ? upcomingGames : playedGames;
+
   const availablePlatforms = useMemo(() => {
     const unique = new Set<string>();
-    for (const g of games) {
+    for (const g of sectionGames) {
       if (g.platform.trim()) unique.add(g.platform.trim());
     }
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
-  }, [games]);
+  }, [sectionGames]);
 
   const filteredAndSortedGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = games.filter((g) => {
+    const filtered = sectionGames.filter((g) => {
       const matchesName = !q || g.title.toLowerCase().includes(q);
       const matchesPlatform = !selectedPlatform || g.platform === selectedPlatform;
       return matchesName && matchesPlatform;
@@ -66,9 +80,21 @@ export function App() {
 
     return [...filtered].sort((a, b) => {
       if (sortBy === 'date-desc') {
+        if (activeTab === 'upcoming') {
+          return (
+            (b.createdAt || '').localeCompare(a.createdAt || '') ||
+            a.title.localeCompare(b.title, 'es')
+          );
+        }
         return b.playedDate.localeCompare(a.playedDate) || a.title.localeCompare(b.title, 'es');
       }
       if (sortBy === 'date-asc') {
+        if (activeTab === 'upcoming') {
+          return (
+            (a.createdAt || '').localeCompare(b.createdAt || '') ||
+            a.title.localeCompare(b.title, 'es')
+          );
+        }
         return a.playedDate.localeCompare(b.playedDate) || a.title.localeCompare(b.title, 'es');
       }
       if (sortBy === 'alpha-asc') {
@@ -76,7 +102,13 @@ export function App() {
       }
       return b.title.localeCompare(a.title, 'es', { sensitivity: 'base' });
     });
-  }, [games, searchQuery, selectedPlatform, sortBy]);
+  }, [sectionGames, searchQuery, selectedPlatform, sortBy, activeTab]);
+
+  function handleTabChange(nextTab: GameStatus) {
+    if (nextTab === activeTab) return;
+    setActiveTab(nextTab);
+    setSelectedPlatform('');
+  }
 
   function openNewGameAssistant() {
     setEditingGame(null);
@@ -85,10 +117,28 @@ export function App() {
     setAssistantOpen(true);
   }
 
+  function openNewUpcomingForm() {
+    setActiveGame(null);
+    setAssistantOpen(false);
+    setEditingGame(null);
+    setFormDraft(null);
+    setFormTargetStatus('upcoming');
+    setFormOpen(true);
+  }
+
+  function handlePrimaryAddAction() {
+    if (activeTab === 'upcoming') {
+      openNewUpcomingForm();
+    } else {
+      openNewGameAssistant();
+    }
+  }
+
   function handleSwitchToManual(draft: AssistantDraft) {
     setAssistantOpen(false);
     setEditingGame(null);
     setFormDraft(draft);
+    setFormTargetStatus('played');
     setFormOpen(true);
   }
 
@@ -97,6 +147,16 @@ export function App() {
     setAssistantOpen(false);
     setFormDraft(null);
     setEditingGame(game);
+    setFormTargetStatus(game.status === 'upcoming' ? 'upcoming' : 'played');
+    setFormOpen(true);
+  }
+
+  function openMarkAsPlayedForm(game: Game) {
+    setActiveGame(null);
+    setAssistantOpen(false);
+    setFormDraft(null);
+    setEditingGame(game);
+    setFormTargetStatus('played');
     setFormOpen(true);
   }
 
@@ -104,6 +164,10 @@ export function App() {
     if (id) {
       const updated = await updateGameApi(id, input);
       setGames((prev) => prev.map((g) => (g.id === id ? updated : g)));
+      if (updated.status !== 'upcoming' && activeTab === 'upcoming') {
+        setActiveTab('played');
+        setSelectedPlatform('');
+      }
       setActiveGame(updated);
     } else {
       const created = await createGameApi(input);
@@ -120,12 +184,38 @@ export function App() {
   return (
     <>
       <Header
-        totalGames={games.length}
+        activeTab={activeTab}
+        totalGames={sectionGames.length}
         visibleGames={filteredAndSortedGames.length}
-        onAddGame={openNewGameAssistant}
+        onAddGame={handlePrimaryAddAction}
       />
 
       <main className="workspace">
+        <div className="section-tabs" role="tablist" aria-label="Secciones de la biblioteca">
+          <button
+            type="button"
+            role="tab"
+            id="tab-played"
+            aria-selected={activeTab === 'played'}
+            className={`section-tab ${activeTab === 'played' ? 'section-tab--active' : ''}`}
+            onClick={() => handleTabChange('played')}
+          >
+            <span>Jugados</span>
+            <span className="section-tab__count tabular">{playedGames.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-upcoming"
+            aria-selected={activeTab === 'upcoming'}
+            className={`section-tab ${activeTab === 'upcoming' ? 'section-tab--active' : ''}`}
+            onClick={() => handleTabChange('upcoming')}
+          >
+            <span>Próximos juegos</span>
+            <span className="section-tab__count tabular">{upcomingGames.length}</span>
+          </button>
+        </div>
+
         <FilterBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -145,9 +235,10 @@ export function App() {
         ) : (
           <GameGrid
             games={filteredAndSortedGames}
-            hasAnyGames={games.length > 0}
+            hasAnyGames={sectionGames.length > 0}
+            section={activeTab}
             onSelectGame={setActiveGame}
-            onAddGame={openNewGameAssistant}
+            onAddGame={handlePrimaryAddAction}
             onResetFilters={() => {
               setSearchQuery('');
               setSelectedPlatform('');
@@ -162,6 +253,7 @@ export function App() {
           onClose={() => setActiveGame(null)}
           onEdit={openEditGameForm}
           onDelete={handleDeleteGame}
+          onMarkAsPlayed={openMarkAsPlayedForm}
         />
       )}
 
@@ -177,6 +269,7 @@ export function App() {
         <GameFormModal
           initialGame={editingGame}
           initialDraft={formDraft}
+          targetStatus={formTargetStatus}
           onClose={() => {
             setFormOpen(false);
             setEditingGame(null);

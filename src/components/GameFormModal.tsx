@@ -7,12 +7,14 @@ import {
   type CoverCandidate,
   type Game,
   type GameInput,
+  type GameStatus,
 } from '../types';
 import { StarRating } from './StarRating';
 
 interface GameFormModalProps {
   initialGame?: Game | null;
   initialDraft?: AssistantDraft | null;
+  targetStatus?: GameStatus;
   onClose: () => void;
   onSave: (input: GameInput, id?: string) => Promise<void>;
 }
@@ -28,10 +30,17 @@ function getTodayIso(): string {
 export function GameFormModal({
   initialGame,
   initialDraft,
+  targetStatus,
   onClose,
   onSave,
 }: GameFormModalProps) {
   const isEditing = Boolean(initialGame);
+  const effectiveStatus: GameStatus = targetStatus ?? initialGame?.status ?? 'played';
+  const isUpcomingForm = effectiveStatus === 'upcoming';
+  const isConvertingToPlayed = Boolean(
+    initialGame && initialGame.status === 'upcoming' && effectiveStatus === 'played',
+  );
+
   const seedPlatform = initialGame?.platform ?? initialDraft?.platform;
   const seedIsPreset = seedPlatform
     ? (DEFAULT_PLATFORMS as readonly string[]).includes(seedPlatform)
@@ -45,7 +54,7 @@ export function GameFormModal({
     seedPlatform && !seedIsPreset ? seedPlatform : '',
   );
   const [playedDate, setPlayedDate] = useState(
-    initialGame?.playedDate ?? initialDraft?.playedDate ?? getTodayIso(),
+    initialGame?.playedDate || initialDraft?.playedDate || getTodayIso(),
   );
   const [gameplay, setGameplay] = useState(
     initialGame?.ratings.gameplay ?? initialDraft?.ratings?.gameplay ?? 4,
@@ -143,7 +152,11 @@ export function GameFormModal({
       return;
     }
     if (!resolvedPlatform) {
-      setError('Indica la plataforma donde lo jugaste.');
+      setError(
+        isUpcomingForm
+          ? 'Indica la plataforma.'
+          : 'Indica la plataforma donde lo jugaste.',
+      );
       return;
     }
 
@@ -151,14 +164,25 @@ export function GameFormModal({
     setSaving(true);
     try {
       await onSave(
-        {
-          title: cleanTitle,
-          platform: resolvedPlatform,
-          playedDate,
-          ratings: { gameplay, story, music },
-          notes,
-          coverUrl: coverUrl.trim(),
-        },
+        isUpcomingForm
+          ? {
+              title: cleanTitle,
+              platform: resolvedPlatform,
+              status: 'upcoming',
+              playedDate: '',
+              ratings: { gameplay: 3, story: 3, music: 3 },
+              notes,
+              coverUrl: coverUrl.trim(),
+            }
+          : {
+              title: cleanTitle,
+              platform: resolvedPlatform,
+              status: 'played',
+              playedDate,
+              ratings: { gameplay, story, music },
+              notes,
+              coverUrl: coverUrl.trim(),
+            },
         initialGame?.id,
       );
       onClose();
@@ -168,6 +192,26 @@ export function GameFormModal({
       setSaving(false);
     }
   }
+
+  const modalTitle = isConvertingToPlayed
+    ? 'Marcar como jugado'
+    : isUpcomingForm
+      ? isEditing
+        ? 'Editar próximo juego'
+        : 'Añadir próximo juego'
+      : isEditing
+        ? 'Editar videojuego'
+        : 'Añadir videojuego';
+
+  const submitLabel = saving
+    ? 'Guardando...'
+    : isConvertingToPlayed
+      ? 'Marcar como jugado'
+      : isEditing
+        ? 'Guardar cambios'
+        : isUpcomingForm
+          ? 'Añadir a próximos'
+          : 'Guardar juego';
 
   return (
     <div
@@ -182,7 +226,7 @@ export function GameFormModal({
       <div className="modal">
         <div className="drawer__header">
           <h2 id="game-form-title" className="drawer__title">
-            {isEditing ? 'Editar videojuego' : 'Añadir videojuego'}
+            {modalTitle}
           </h2>
           <button
             type="button"
@@ -232,7 +276,7 @@ export function GameFormModal({
               </p>
             </div>
 
-            <div className="form-grid">
+            {isUpcomingForm ? (
               <div className="field">
                 <label htmlFor="game-platform" className="field__label">
                   Plataforma
@@ -250,21 +294,41 @@ export function GameFormModal({
                   ))}
                 </select>
               </div>
+            ) : (
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="game-platform" className="field__label">
+                    Plataforma
+                  </label>
+                  <select
+                    id="game-platform"
+                    className="field__input"
+                    value={platformChoice}
+                    onChange={(e) => setPlatformChoice(e.target.value)}
+                  >
+                    {DEFAULT_PLATFORMS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="field">
-                <label htmlFor="game-date" className="field__label">
-                  Fecha de jugado
-                </label>
-                <input
-                  id="game-date"
-                  type="date"
-                  className="field__input tabular"
-                  value={playedDate}
-                  onChange={(e) => setPlayedDate(e.target.value)}
-                  required
-                />
+                <div className="field">
+                  <label htmlFor="game-date" className="field__label">
+                    Fecha de jugado
+                  </label>
+                  <input
+                    id="game-date"
+                    type="date"
+                    className="field__input tabular"
+                    value={playedDate}
+                    onChange={(e) => setPlayedDate(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {platformChoice === 'Otra' && (
               <div className="field">
@@ -340,36 +404,38 @@ export function GameFormModal({
               </div>
             </div>
 
-            <div className="ratings-editor">
-              <span className="field__label">Valoración por estrellas</span>
-              <div className="ratings-editor__row">
-                <span className="ratings-editor__label">Jugabilidad</span>
-                <StarRating
-                  value={gameplay}
-                  onChange={setGameplay}
-                  size={20}
-                  label="Valoración de jugabilidad"
-                />
+            {!isUpcomingForm && (
+              <div className="ratings-editor">
+                <span className="field__label">Valoración por estrellas</span>
+                <div className="ratings-editor__row">
+                  <span className="ratings-editor__label">Jugabilidad</span>
+                  <StarRating
+                    value={gameplay}
+                    onChange={setGameplay}
+                    size={20}
+                    label="Valoración de jugabilidad"
+                  />
+                </div>
+                <div className="ratings-editor__row">
+                  <span className="ratings-editor__label">Historia</span>
+                  <StarRating
+                    value={story}
+                    onChange={setStory}
+                    size={20}
+                    label="Valoración de historia"
+                  />
+                </div>
+                <div className="ratings-editor__row">
+                  <span className="ratings-editor__label">Música</span>
+                  <StarRating
+                    value={music}
+                    onChange={setMusic}
+                    size={20}
+                    label="Valoración de música"
+                  />
+                </div>
               </div>
-              <div className="ratings-editor__row">
-                <span className="ratings-editor__label">Historia</span>
-                <StarRating
-                  value={story}
-                  onChange={setStory}
-                  size={20}
-                  label="Valoración de historia"
-                />
-              </div>
-              <div className="ratings-editor__row">
-                <span className="ratings-editor__label">Música</span>
-                <StarRating
-                  value={music}
-                  onChange={setMusic}
-                  size={20}
-                  label="Valoración de música"
-                />
-              </div>
-            </div>
+            )}
 
             <div className="field">
               <label htmlFor="game-notes" className="field__label">
@@ -378,7 +444,11 @@ export function GameFormModal({
               <textarea
                 id="game-notes"
                 className="field__textarea"
-                placeholder="Escribe lo que te apetezca recordar: momentos favoritos, dificultad, impresiones..."
+                placeholder={
+                  isUpcomingForm
+                    ? 'Anota por qué te interesa, fecha estimada de lanzamiento, edición...'
+                    : 'Escribe lo que te apetezca recordar: momentos favoritos, dificultad, impresiones...'
+                }
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -390,7 +460,7 @@ export function GameFormModal({
               Cancelar
             </button>
             <button type="submit" className="btn-primary" disabled={saving}>
-              {saving ? 'Guardando...' : isEditing ? 'Guardar cambios' : 'Guardar juego'}
+              {submitLabel}
             </button>
           </div>
         </form>

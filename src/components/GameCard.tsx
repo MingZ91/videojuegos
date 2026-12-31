@@ -9,6 +9,7 @@ interface GameCardProps {
 
 export function GameCard({ game, onSelect }: GameCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const isUpcoming = game.status === 'upcoming';
   const average = getAverageRating(game.ratings);
   const showImage = Boolean(game.coverUrl) && !imgFailed;
 
@@ -39,16 +40,20 @@ export function GameCard({ game, onSelect }: GameCardProps) {
         <h2 className="game-card__title">{game.title}</h2>
         <div className="game-card__meta">
           <span>{game.platform}</span>
-          <span className="tabular">{formatPlayedDate(game.playedDate)}</span>
+          {!isUpcoming && (
+            <span className="tabular">{formatPlayedDate(game.playedDate)}</span>
+          )}
         </div>
-        <div className="game-card__rating-row">
-          <StarRating
-            value={average}
-            size={14}
-            label={`Media de ${average.toFixed(1)} de 5 estrellas`}
-          />
-          <span className="game-card__score">{average.toFixed(1)}</span>
-        </div>
+        {!isUpcoming && (
+          <div className="game-card__rating-row">
+            <StarRating
+              value={average}
+              size={14}
+              label={`Media de ${average.toFixed(1)} de 5 estrellas`}
+            />
+            <span className="game-card__score">{average.toFixed(1)}</span>
+          </div>
+        )}
       </div>
     </button>
   );

@@ -1,18 +1,30 @@
 import { Plus } from 'lucide-react';
+import type { GameStatus } from '../types';
 
 interface HeaderProps {
+  activeTab: GameStatus;
   totalGames: number;
   visibleGames: number;
   onAddGame: () => void;
 }
 
-export function Header({ totalGames, visibleGames, onAddGame }: HeaderProps) {
+export function Header({
+  activeTab,
+  totalGames,
+  visibleGames,
+  onAddGame,
+}: HeaderProps) {
+  const emptyText =
+    activeTab === 'upcoming' ? 'Sin próximos juegos' : 'Sin juegos registrados';
+
   const countText =
     totalGames === 0
-      ? 'Sin juegos registrados'
+      ? emptyText
       : visibleGames === totalGames
         ? `${totalGames} ${totalGames === 1 ? 'juego' : 'juegos'}`
         : `${visibleGames} de ${totalGames} juegos`;
+
+  const actionLabel = activeTab === 'upcoming' ? 'Añadir próximo' : 'Añadir juego';
 
   return (
     <header className="site-header">
@@ -23,7 +35,7 @@ export function Header({ totalGames, visibleGames, onAddGame }: HeaderProps) {
         </div>
         <button type="button" className="btn-primary" onClick={onAddGame}>
           <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
-          <span>Añadir juego</span>
+          <span>{actionLabel}</span>
         </button>
       </div>
     </header>

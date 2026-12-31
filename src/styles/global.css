@@ -196,6 +196,67 @@ button {
   padding: 24px 24px 64px;
 }
 
+/* Section tabs */
+.section-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.section-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.section-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background-color: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.section-tab:hover {
+  color: var(--text-primary);
+}
+
+.section-tab--active {
+  color: var(--text-primary);
+}
+
+.section-tab--active::after {
+  transform: scaleX(1);
+}
+
+.section-tab__count {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.section-tab--active .section-tab__count {
+  color: var(--accent);
+}
+
 /* Filter bar */
 .filter-bar {
   display: grid;
@@ -330,6 +391,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
   text-align: left;
   padding: 0;
   border: none;
@@ -342,6 +405,7 @@ button {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: var(--radius-md);
   overflow: hidden;
   background-color: var(--bg-surface);
@@ -356,12 +420,18 @@ button {
 }
 
 .game-card__cover {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .game-card__placeholder {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   padding: 20px;
@@ -555,6 +625,12 @@ button {
   background-color: var(--bg-surface);
 }
 
+.drawer__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .detail-hero {
   display: grid;
   grid-template-columns: 124px 1fr;
@@ -563,12 +639,24 @@ button {
 }
 
 .detail-hero__cover {
+  position: relative;
   width: 124px;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   background-color: var(--bg-surface);
+}
+
+.detail-hero__cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .detail-hero__meta {
@@ -779,6 +867,10 @@ button {
 }
 
 .cover-option {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
   padding: 0;
   border: 2px solid transparent;
   border-radius: var(--radius-sm);
@@ -799,9 +891,13 @@ button {
 }
 
 .cover-option img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .cover-preview-row {
@@ -812,8 +908,10 @@ button {
 }
 
 .cover-preview-thumb {
+  position: relative;
   width: 72px;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -821,9 +919,13 @@ button {
 }
 
 .cover-preview-thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .ratings-editor {
@@ -1054,8 +1156,10 @@ button {
 }
 
 .assistant-summary__cover {
+  position: relative;
   width: 76px;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -1063,9 +1167,13 @@ button {
 }
 
 .assistant-summary__cover img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .assistant-summary__cover .game-card__placeholder {
@@ -1231,6 +1339,26 @@ button {
 
   .workspace {
     padding: 16px 16px 48px;
+  }
+
+  .section-tabs {
+    gap: 18px;
+    margin-bottom: 16px;
+  }
+
+  .drawer__footer--upcoming {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .drawer__footer--upcoming .drawer__footer-actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+  }
+
+  .drawer__footer--upcoming > .btn-danger {
+    width: 100%;
   }
 
   .filter-bar {

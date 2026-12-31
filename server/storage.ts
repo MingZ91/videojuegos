@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase.js';
 
+export type GameStatus = 'played' | 'upcoming';
+
 export interface GameRatings {
   gameplay: number;
   story: number;
@@ -14,6 +16,7 @@ export interface GameRecord {
   id: string;
   title: string;
   platform: string;
+  status: GameStatus;
   playedDate: string;
   ratings: GameRatings;
   notes: string;
@@ -25,6 +28,7 @@ export interface GameRecord {
 export interface GameInput {
   title: string;
   platform: string;
+  status?: GameStatus;
   playedDate: string;
   ratings: GameRatings;
   notes?: string;
@@ -35,7 +39,8 @@ interface SupabaseGameRow {
   id: string;
   title: string;
   platform: string;
-  played_date: string;
+  status?: GameStatus | null;
+  played_date: string | null;
   rating_gameplay: number;
   rating_story: number;
   rating_music: number;
@@ -61,7 +66,8 @@ function mapRowToGameRecord(row: SupabaseGameRow): GameRecord {
     id: row.id,
     title: row.title,
     platform: row.platform,
-    playedDate: row.played_date,
+    status: row.status === 'upcoming' ? 'upcoming' : 'played',
+    playedDate: row.played_date ?? '',
     ratings: {
       gameplay: clampRating(row.rating_gameplay),
       story: clampRating(row.rating_story),
@@ -92,7 +98,15 @@ async function readGamesFromJson(): Promise<GameRecord[]> {
   const raw = await fs.readFile(DATA_FILE, 'utf-8');
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => {
+      const g = (item && typeof item === 'object' ? item : {}) as Partial<GameRecord>;
+      return {
+        ...g,
+        status: g.status === 'upcoming' ? 'upcoming' : 'played',
+        playedDate: typeof g.playedDate === 'string' ? g.playedDate : '',
+      } as GameRecord;
+    });
   } catch {
     return [];
   }
@@ -138,14 +152,32 @@ export function validateGameInput(body: unknown): { ok: true; data: GameInput } 
   const platform = typeof input.platform === 'string' ? input.platform.trim() : '';
   const playedDate = typeof input.playedDate === 'string' ? input.playedDate.trim() : '';
 
+  const rawStatus =
+    typeof input.status === 'string' ? input.status.trim() : input.status;
+  let status: GameStatus = 'played';
+  if (rawStatus !== undefined && rawStatus !== null && rawStatus !== '') {
+    if (rawStatus === 'played' || rawStatus === 'upcoming') {
+      status = rawStatus;
+    } else {
+      return {
+        ok: false,
+        error: 'El estado del juego debe ser "played" o "upcoming".',
+      };
+    }
+  }
+
   if (!title) {
     return { ok: false, error: 'El título del juego es obligatorio.' };
   }
   if (!platform) {
     return { ok: false, error: 'La plataforma es obligatoria.' };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(playedDate)) {
-    return { ok: false, error: 'La fecha de jugado debe tener formato AAAA-MM-DD.' };
+  if (status === 'played') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(playedDate)) {
+      return { ok: false, error: 'La fecha de jugado debe tener formato AAAA-MM-DD.' };
+    }
+  } else if (playedDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(playedDate)) {
+    return { ok: false, error: 'La fecha debe tener formato AAAA-MM-DD.' };
   }
 
   const rawRatings = (input.ratings && typeof input.ratings === 'object'
@@ -160,6 +192,7 @@ export function validateGameInput(body: unknown): { ok: true; data: GameInput } 
     data: {
       title,
       platform,
+      status,
       playedDate,
       ratings: {
         gameplay: clampRating(rawRatings.gameplay),
@@ -175,6 +208,7 @@ export function validateGameInput(body: unknown): { ok: true; data: GameInput } 
 export async function createGame(input: GameInput): Promise<GameRecord> {
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
+  const status: GameStatus = input.status ?? 'played';
   const supabase = getSupabaseClient();
 
   if (supabase) {
@@ -184,7 +218,8 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
         id,
         title: input.title,
         platform: input.platform,
-        played_date: input.playedDate,
+        status,
+        played_date: input.playedDate || null,
         rating_gameplay: input.ratings.gameplay,
         rating_story: input.ratings.story,
         rating_music: input.ratings.music,
@@ -208,6 +243,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
     id,
     title: input.title,
     platform: input.platform,
+    status,
     playedDate: input.playedDate,
     ratings: input.ratings,
     notes: input.notes ?? '',
@@ -221,6 +257,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
 }
 
 export async function updateGame(id: string, input: GameInput): Promise<GameRecord | null> {
+  const status: GameStatus = input.status ?? 'played';
   const supabase = getSupabaseClient();
   if (supabase) {
     if (!isValidUuid(id)) {
@@ -232,7 +269,8 @@ export async function updateGame(id: string, input: GameInput): Promise<GameReco
       .update({
         title: input.title,
         platform: input.platform,
-        played_date: input.playedDate,
+        status,
+        played_date: input.playedDate || null,
         rating_gameplay: input.ratings.gameplay,
         rating_story: input.ratings.story,
         rating_music: input.ratings.music,
@@ -263,6 +301,7 @@ export async function updateGame(id: string, input: GameInput): Promise<GameReco
     ...games[index],
     title: input.title,
     platform: input.platform,
+    status,
     playedDate: input.playedDate,
     ratings: input.ratings,
     notes: input.notes ?? '',

@@ -1,9 +1,10 @@
-import type { Game } from '../types';
+import type { Game, GameStatus } from '../types';
 import { GameCard } from './GameCard';
 
 interface GameGridProps {
   games: Game[];
   hasAnyGames: boolean;
+  section?: GameStatus;
   onSelectGame: (game: Game) => void;
   onAddGame: () => void;
   onResetFilters: () => void;
@@ -12,11 +13,26 @@ interface GameGridProps {
 export function GameGrid({
   games,
   hasAnyGames,
+  section = 'played',
   onSelectGame,
   onAddGame,
   onResetFilters,
 }: GameGridProps) {
   if (!hasAnyGames) {
+    if (section === 'upcoming') {
+      return (
+        <div className="empty-state">
+          <h2 className="empty-state__title">Sin próximos juegos</h2>
+          <p className="empty-state__text">
+            Todavía no tienes próximos juegos en tu lista.
+          </p>
+          <button type="button" className="btn-primary" onClick={onAddGame}>
+            Añadir próximo juego
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="empty-state">
         <h2 className="empty-state__title">Tu colección está vacía</h2>
