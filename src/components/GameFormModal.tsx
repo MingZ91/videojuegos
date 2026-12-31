@@ -229,7 +229,7 @@ export function GameFormModal({
                 </button>
               </div>
               <p className="field__hint">
-                Al escribir el título se busca automáticamente la portada en Steam y Wikipedia.
+                Al escribir el título se busca automáticamente la portada en Steam, Nintendo y Wikipedia.
               </p>
             </div>
 

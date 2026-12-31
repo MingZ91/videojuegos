@@ -34,7 +34,7 @@ export interface GameInput {
 export interface CoverCandidate {
   title: string;
   coverUrl: string;
-  source: 'Steam' | 'Wikipedia';
+  source: 'Steam' | 'Wikipedia' | 'Nintendo';
 }
 
 export type AssistantRole = 'assistant' | 'user';

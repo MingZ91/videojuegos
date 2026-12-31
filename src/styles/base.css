@@ -136,7 +136,7 @@ button {
   color: var(--text-primary);
 }
 
-/* Shared 2:3 cover frames and non-cropping images */
+/* Shared 2:3 cover frames and full-bleed cover images */
 .game-card__cover-wrap,
 .detail-hero__cover,
 .cover-option,
@@ -157,7 +157,7 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
   display: block;
 }
