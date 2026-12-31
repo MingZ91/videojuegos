@@ -259,9 +259,9 @@ button {
 
 /* Filter bar */
 .filter-bar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 0.8fr) auto;
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   align-items: center;
   padding-bottom: 24px;
   margin-bottom: 28px;
@@ -272,6 +272,8 @@ button {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1 1 220px;
+  min-width: 200px;
 }
 
 .search-field__icon {
@@ -324,6 +326,8 @@ button {
 .select-field {
   height: 40px;
   padding: 0 32px 0 12px;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background-color: var(--bg-surface);
@@ -342,6 +346,8 @@ button {
   align-items: center;
   height: 40px;
   padding: 3px;
+  margin-left: auto;
+  flex-shrink: 0;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background-color: var(--bg-surface);
@@ -476,6 +482,18 @@ button {
   gap: 8px;
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+.game-card__platform {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-card__date {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .game-card__rating-row {
@@ -1337,6 +1355,10 @@ button {
     gap: 2px;
   }
 
+  .game-card__platform {
+    max-width: 100%;
+  }
+
   .workspace {
     padding: 16px 16px 48px;
   }
@@ -1362,14 +1384,24 @@ button {
   }
 
   .filter-bar {
+    display: grid;
     grid-template-columns: 1fr;
     gap: 10px;
     padding-bottom: 18px;
     margin-bottom: 20px;
   }
 
+  .search-field {
+    min-width: 0;
+  }
+
+  .select-field {
+    width: 100%;
+  }
+
   .segmented {
     width: 100%;
+    margin-left: 0;
     justify-content: space-between;
   }
 

@@ -51,7 +51,7 @@ export function GameGrid({
       <div className="empty-state">
         <h2 className="empty-state__title">No hay coincidencias</h2>
         <p className="empty-state__text">
-          Prueba con otro nombre o cambia la plataforma seleccionada para ver el resto de tu colección.
+          Prueba con otro término o ajusta los filtros activos para ver el resto de tu colección.
         </p>
         <button type="button" className="btn-secondary" onClick={onResetFilters}>
           Limpiar filtros

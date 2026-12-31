@@ -11,7 +11,15 @@ import { GameDetailDrawer } from './components/GameDetailDrawer';
 import { GameFormModal } from './components/GameFormModal';
 import { GameGrid } from './components/GameGrid';
 import { Header } from './components/Header';
-import type { AssistantDraft, Game, GameInput, GameStatus, SortOption } from './types';
+import {
+  getAverageRating,
+  type AssistantDraft,
+  type Game,
+  type GameInput,
+  type GameStatus,
+  type RatingFilterOption,
+  type SortOption,
+} from './types';
 
 export function App() {
   const [games, setGames] = useState<Game[]>([]);
@@ -21,6 +29,8 @@ export function App() {
   const [activeTab, setActiveTab] = useState<GameStatus>('played');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState('');
+  const [selectedGenre, setSelectedGenre] = useState('');
+  const [selectedRating, setSelectedRating] = useState<RatingFilterOption>('');
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
 
   const [activeGame, setActiveGame] = useState<Game | null>(null);
@@ -70,12 +80,30 @@ export function App() {
     return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
   }, [sectionGames]);
 
+  const availableGenres = useMemo(() => {
+    const unique = new Set<string>();
+    for (const g of sectionGames) {
+      const genre = (g.genre ?? '').trim();
+      if (genre) unique.add(genre);
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [sectionGames]);
+
   const filteredAndSortedGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = sectionGames.filter((g) => {
       const matchesName = !q || g.title.toLowerCase().includes(q);
       const matchesPlatform = !selectedPlatform || g.platform === selectedPlatform;
-      return matchesName && matchesPlatform;
+      const matchesGenre = !selectedGenre || (g.genre ?? '').trim() === selectedGenre;
+      let matchesRating = true;
+      if (activeTab === 'played' && selectedRating) {
+        const avg = getAverageRating(g.ratings);
+        if (selectedRating === '4.5') matchesRating = avg >= 4.5;
+        else if (selectedRating === '4') matchesRating = avg >= 4;
+        else if (selectedRating === '3') matchesRating = avg >= 3;
+        else if (selectedRating === 'under-3') matchesRating = avg < 3;
+      }
+      return matchesName && matchesPlatform && matchesGenre && matchesRating;
     });
 
     return [...filtered].sort((a, b) => {
@@ -102,12 +130,14 @@ export function App() {
       }
       return b.title.localeCompare(a.title, 'es', { sensitivity: 'base' });
     });
-  }, [sectionGames, searchQuery, selectedPlatform, sortBy, activeTab]);
+  }, [sectionGames, searchQuery, selectedPlatform, selectedGenre, selectedRating, sortBy, activeTab]);
 
   function handleTabChange(nextTab: GameStatus) {
     if (nextTab === activeTab) return;
     setActiveTab(nextTab);
     setSelectedPlatform('');
+    setSelectedGenre('');
+    setSelectedRating('');
   }
 
   function openNewGameAssistant() {
@@ -167,6 +197,8 @@ export function App() {
       if (updated.status !== 'upcoming' && activeTab === 'upcoming') {
         setActiveTab('played');
         setSelectedPlatform('');
+        setSelectedGenre('');
+        setSelectedRating('');
       }
       setActiveGame(updated);
     } else {
@@ -217,11 +249,17 @@ export function App() {
         </div>
 
         <FilterBar
+          section={activeTab}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           selectedPlatform={selectedPlatform}
           platforms={availablePlatforms}
           onPlatformChange={setSelectedPlatform}
+          selectedGenre={selectedGenre}
+          genres={availableGenres}
+          onGenreChange={setSelectedGenre}
+          selectedRating={selectedRating}
+          onRatingChange={setSelectedRating}
           sortBy={sortBy}
           onSortChange={setSortBy}
         />
@@ -242,6 +280,8 @@ export function App() {
             onResetFilters={() => {
               setSearchQuery('');
               setSelectedPlatform('');
+              setSelectedGenre('');
+              setSelectedRating('');
             }}
           />
         )}

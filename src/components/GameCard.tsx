@@ -12,6 +12,8 @@ export function GameCard({ game, onSelect }: GameCardProps) {
   const isUpcoming = game.status === 'upcoming';
   const average = getAverageRating(game.ratings);
   const showImage = Boolean(game.coverUrl) && !imgFailed;
+  const genre = (game.genre ?? '').trim();
+  const platformMeta = genre ? `${game.platform} · ${genre}` : game.platform;
 
   return (
     <button
@@ -39,9 +41,9 @@ export function GameCard({ game, onSelect }: GameCardProps) {
       <div className="game-card__info">
         <h2 className="game-card__title">{game.title}</h2>
         <div className="game-card__meta">
-          <span>{game.platform}</span>
+          <span className="game-card__platform">{platformMeta}</span>
           {!isUpcoming && (
-            <span className="tabular">{formatPlayedDate(game.playedDate)}</span>
+            <span className="game-card__date tabular">{formatPlayedDate(game.playedDate)}</span>
           )}
         </div>
         {!isUpcoming && (

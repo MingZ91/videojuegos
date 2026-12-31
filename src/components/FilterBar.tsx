@@ -1,12 +1,18 @@
 import { Search, X } from 'lucide-react';
-import type { SortOption } from '../types';
+import type { GameStatus, RatingFilterOption, SortOption } from '../types';
 
 interface FilterBarProps {
+  section: GameStatus;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   selectedPlatform: string;
   platforms: string[];
   onPlatformChange: (value: string) => void;
+  selectedGenre: string;
+  genres: string[];
+  onGenreChange: (value: string) => void;
+  selectedRating: RatingFilterOption;
+  onRatingChange: (value: RatingFilterOption) => void;
   sortBy: SortOption;
   onSortChange: (value: SortOption) => void;
 }
@@ -18,12 +24,26 @@ const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
   { value: 'alpha-desc', label: 'Z a A' },
 ];
 
+const RATING_OPTIONS: Array<{ value: RatingFilterOption; label: string }> = [
+  { value: '', label: 'Todas las notas' },
+  { value: '4.5', label: '4.5+ ★' },
+  { value: '4', label: '4+ ★' },
+  { value: '3', label: '3+ ★' },
+  { value: 'under-3', label: 'Menos de 3 ★' },
+];
+
 export function FilterBar({
+  section,
   searchQuery,
   onSearchChange,
   selectedPlatform,
   platforms,
   onPlatformChange,
+  selectedGenre,
+  genres,
+  onGenreChange,
+  selectedRating,
+  onRatingChange,
   sortBy,
   onSortChange,
 }: FilterBarProps) {
@@ -64,6 +84,35 @@ export function FilterBar({
           </option>
         ))}
       </select>
+
+      <select
+        className="select-field"
+        value={selectedGenre}
+        onChange={(e) => onGenreChange(e.target.value)}
+        aria-label="Filtrar por tipo de juego"
+      >
+        <option value="">Todos los tipos</option>
+        {genres.map((genre) => (
+          <option key={genre} value={genre}>
+            {genre}
+          </option>
+        ))}
+      </select>
+
+      {section === 'played' && (
+        <select
+          className="select-field tabular"
+          value={selectedRating}
+          onChange={(e) => onRatingChange(e.target.value as RatingFilterOption)}
+          aria-label="Filtrar por nota"
+        >
+          {RATING_OPTIONS.map((opt) => (
+            <option key={opt.value || 'all'} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      )}
 
       <div className="segmented" role="radiogroup" aria-label="Ordenar juegos">
         {SORT_OPTIONS.map((opt) => {

@@ -14,11 +14,14 @@ export type AssistantField =
   | 'music'
   | 'playedDate'
   | 'platform'
+  | 'genre'
   | 'notes';
 
 export interface AssistantDraft {
   title?: string;
   platform?: string;
+  genre?: string;
+  genreAsked?: boolean;
   playedDate?: string;
   ratings?: {
     gameplay?: number;
@@ -55,6 +58,7 @@ const FIELD_ORDER: AssistantField[] = [
   'music',
   'playedDate',
   'platform',
+  'genre',
   'notes',
 ];
 
@@ -122,6 +126,24 @@ const OTHER_CONSOLE_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\b(?:dreamcast)\b/i, label: 'Dreamcast' },
 ];
 
+const GENRE_PATTERNS: Array<{ pattern: RegExp; canonical: string }> = [
+  { pattern: /\b(?:mundo\s*abierto|open\s*world|sandbox)\b/i, canonical: 'Mundo abierto' },
+  { pattern: /\b(?:metroidvania)\b/i, canonical: 'Metroidvania' },
+  { pattern: /\b(?:roguelike|roguelite)\b/i, canonical: 'Roguelike' },
+  { pattern: /\b(?:plataformas?|platformer)\b/i, canonical: 'Plataformas' },
+  { pattern: /\b(?:jrpg|arpg|rpg|juegos?\s+de\s+rol|rol)\b/i, canonical: 'RPG' },
+  { pattern: /\b(?:shooter|fps|tps|disparos)\b/i, canonical: 'Shooter' },
+  { pattern: /\b(?:estrategia|strategy|rts|t[aá]ctico)\b/i, canonical: 'Estrategia' },
+  { pattern: /\b(?:survival\s*horror|terror|horror)\b/i, canonical: 'Terror' },
+  { pattern: /\b(?:puzles?|puzzles?|rompecabezas)\b/i, canonical: 'Puzle' },
+  { pattern: /\b(?:simulaci[oó]n|simulacion|simulation|simulador)\b/i, canonical: 'Simulación' },
+  { pattern: /\b(?:deportes?|sports?)\b/i, canonical: 'Deportes' },
+  { pattern: /\b(?:conducci[oó]n|conduccion|carreras|racing)\b/i, canonical: 'Conducción' },
+  { pattern: /\b(?:indie)\b/i, canonical: 'Indie' },
+  { pattern: /\b(?:aventura|adventure)\b/i, canonical: 'Aventura' },
+  { pattern: /\b(?:acci[oó]n|accion|action)\b/i, canonical: 'Acción' },
+];
+
 function stripAccents(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
@@ -187,6 +209,14 @@ function sanitizeDraft(input?: AssistantDraft): AssistantDraft {
   if (typeof input.platform === 'string' && input.platform.trim()) {
     draft.platform = input.platform.trim();
   }
+  if (typeof input.genre === 'string') {
+    draft.genre = input.genre.trim();
+  }
+  if (typeof input.genreAsked === 'boolean') {
+    draft.genreAsked = input.genreAsked;
+  } else if (draft.genre && draft.genre.length > 0) {
+    draft.genreAsked = true;
+  }
   if (isValidIsoDate(input.playedDate)) {
     draft.playedDate = input.playedDate;
   }
@@ -242,6 +272,9 @@ function getMissingFields(draft: AssistantDraft): AssistantField[] {
       case 'platform':
         if (!draft.platform || !draft.platform.trim()) missing.push('platform');
         break;
+      case 'genre':
+        if (!draft.genreAsked) missing.push('genre');
+        break;
       case 'notes':
         if (!draft.notesAsked) missing.push('notes');
         break;
@@ -266,6 +299,102 @@ function normalizePlatformName(raw: string): string {
     }
   }
   return trimmed;
+}
+
+function matchKnownGenre(raw: string): string | null {
+  const norm = normalizeText(raw);
+  for (const entry of GENRE_PATTERNS) {
+    if (entry.pattern.test(norm)) {
+      return entry.canonical;
+    }
+  }
+  return null;
+}
+
+function normalizeGenreName(raw: string): string {
+  const trimmed = raw
+    .trim()
+    .replace(
+      /^(?:es\s+(?:un|una)\s+|un\s+|una\s+|de\s+|g[eé]nero\s*:?\s*|tipo(?:\s+de\s+juego)?\s*:?\s*)+/i,
+      '',
+    )
+    .replace(/^["'«“]+|["'»”.,;!?]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (!trimmed) return '';
+
+  const known = matchKnownGenre(trimmed);
+  if (known) return known;
+  return trimmed;
+}
+
+function isSkipGenreMessage(message: string): boolean {
+  const norm = normalizeText(message).replace(/[.,!?;:]+$/g, '').trim();
+  const skipSet = new Set([
+    'no',
+    'omitir',
+    'saltar',
+    'ninguno',
+    'ninguna',
+    'paso',
+    'sin tipo',
+    'sin genero',
+    'nada',
+    'nope',
+    'nah',
+    'no gracias',
+    'dejar vacio',
+    'vacio',
+    '-',
+  ]);
+  return skipSet.has(norm);
+}
+
+interface GenreMatch {
+  genre: string;
+  matchedText: string;
+}
+
+function extractGenre(
+  message: string,
+  expectedField: AssistantField | 'confirm',
+): GenreMatch | null {
+  // Explicit correction or key-value: "cambia el género a RPG", "género: Metroidvania", "tipo: Acción"
+  const explicitStrict =
+    /(?:cambia(?:r)?\s+(?:el\s+)?(?:g[eé]nero|tipo(?:\s+de\s+juego)?)\s+(?:a|por)\s+|(?:g[eé]nero|tipo(?:\s+de\s+juego)?)\s*[:=]\s*|(?:g[eé]nero|tipo(?:\s+de\s+juego)?)\s+es\s+|de\s+(?:g[eé]nero|tipo)\s+)([^,.;\n]+)/i.exec(
+      message,
+    );
+  if (explicitStrict) {
+    const cleaned = normalizeGenreName(explicitStrict[1]);
+    if (cleaned) return { genre: cleaned, matchedText: explicitStrict[0] };
+  }
+
+  // Bare prefix: "tipo RPG", "género metroidvania" (always accepted in confirm/genre, or if known genre elsewhere)
+  const explicitBare =
+    /\b(?:g[eé]nero|tipo(?:\s+de\s+juego)?)\s+([^,.;\n]+)/i.exec(message);
+  if (explicitBare) {
+    const candidateRaw = explicitBare[1].trim();
+    const known = matchKnownGenre(candidateRaw);
+    if (known) {
+      return { genre: known, matchedText: explicitBare[0] };
+    }
+    if (expectedField === 'genre' || expectedField === 'confirm') {
+      const cleaned = normalizeGenreName(candidateRaw);
+      if (cleaned && cleaned.length <= 60) {
+        return { genre: cleaned, matchedText: explicitBare[0] };
+      }
+    }
+  }
+
+  // When explicitly answering the genre prompt, accept known genres or clean user text
+  if (expectedField === 'genre') {
+    const cleaned = normalizeGenreName(message);
+    if (cleaned.length >= 2 && cleaned.length <= 60) {
+      return { genre: cleaned, matchedText: message };
+    }
+  }
+
+  return null;
 }
 
 interface DateMatch {
@@ -694,6 +823,8 @@ function cleanTitleString(raw: string): string {
 interface ExtractedFields {
   title?: string;
   platform?: string;
+  genre?: string;
+  skipGenre?: boolean;
   playedDate?: string;
   gameplay?: number;
   story?: number;
@@ -720,10 +851,21 @@ function extractFieldsLocally(
     }
   }
 
-  // Notes phase (unless user explicitly says "cambia..." to fix an earlier field)
+  // Notes / genre phases (unless user explicitly says "cambia..." to fix an earlier field)
   const isExplicitCorrection = /^(?:cambia|cambiar|corrige|corregir|modifica|modificar)\b/i.test(
     normalizeText(trimmed),
   );
+  if (expectedField === 'genre' && !isExplicitCorrection) {
+    if (isSkipGenreMessage(trimmed)) {
+      extracted.skipGenre = true;
+      return extracted;
+    }
+    const genreMatch = extractGenre(trimmed, 'genre');
+    if (genreMatch) {
+      extracted.genre = genreMatch.genre;
+      return extracted;
+    }
+  }
   if (expectedField === 'notes' && !isExplicitCorrection) {
     if (isSkipNotesMessage(trimmed)) {
       extracted.skipNotes = true;
@@ -749,6 +891,22 @@ function extractFieldsLocally(
     if (clearNotesMatch) {
       extracted.skipNotes = true;
       strippedClauses.push(clearNotesMatch[0]);
+    }
+  }
+
+  // 1b. Genre (explicit mention or clearing genre in confirm phase)
+  const genreMatch = extractGenre(trimmed, expectedField);
+  if (genreMatch) {
+    extracted.genre = genreMatch.genre;
+    strippedClauses.push(genreMatch.matchedText);
+  } else if (expectedField === 'confirm') {
+    const clearGenreMatch =
+      /\b(?:sin\s+(?:tipo|genero)|(?:borra|borrar|quita|quitar|elimina|eliminar|limpia|limpiar)\s+(?:el\s+)?(?:tipo|genero)(?:\s+de\s+juego)?)\b/i.exec(
+        normalizeText(trimmed),
+      );
+    if (clearGenreMatch) {
+      extracted.skipGenre = true;
+      strippedClauses.push(clearGenreMatch[0]);
     }
   }
 
@@ -805,10 +963,12 @@ function buildLlmPrompt(
     `Borrador actual: ${JSON.stringify(currentDraft)}.`,
     `Mensaje del usuario: ${JSON.stringify(userMessage)}.`,
     'Devuelve EXCLUSIVAMENTE un objeto JSON válido (sin texto adicional ni bloques markdown) con estas claves:',
-    '{"title": string|null, "platform": string|null, "playedDate": "YYYY-MM-DD"|null, "gameplay": 1..5|null, "story": 1..5|null, "music": 1..5|null, "notes": string|null, "skipNotes": boolean, "confirmSave": boolean}',
+    '{"title": string|null, "platform": string|null, "genre": string|null, "skipGenre": boolean, "playedDate": "YYYY-MM-DD"|null, "gameplay": 1..5|null, "story": 1..5|null, "music": 1..5|null, "notes": string|null, "skipNotes": boolean, "confirmSave": boolean}',
     'Reglas:',
     '- Solo rellena los campos que el usuario menciona o responde en este mensaje; pon null en el resto.',
     '- Normaliza plataformas habituales a: PC, PlayStation 5, PlayStation 4, Xbox Series X/S, Nintendo Switch 2, Nintendo Switch, Steam Deck, Retro; si indica otra consola, conserva su nombre limpio.',
+    '- Normaliza géneros habituales a: Acción, Aventura, RPG, Metroidvania, Plataformas, Roguelike, Shooter, Estrategia, Terror, Puzle, Simulación, Deportes, Conducción, Indie, Mundo abierto; si indica otro género, conserva su texto limpio.',
+    '- Si expectedField es "genre" y el usuario dice no/omitir/saltar/ninguno/paso/sin tipo/sin genero, pon skipGenre: true.',
     '- Normaliza fechas relativas ("hoy", "ayer", "anteayer") usando la fecha actual en formato YYYY-MM-DD.',
     '- Valoraciones deben ser enteros de 1 a 5.',
     '- Si expectedField es "notes" y el usuario dice no/nada/omitir/saltar, pon skipNotes: true.',
@@ -839,6 +999,12 @@ function parseLlmJson(rawText: string): ExtractedFields | null {
   }
   if (typeof obj.platform === 'string' && obj.platform.trim()) {
     result.platform = normalizePlatformName(obj.platform);
+  }
+  if (typeof obj.genre === 'string' && obj.genre.trim()) {
+    result.genre = normalizeGenreName(obj.genre);
+  }
+  if (obj.skipGenre === true) {
+    result.skipGenre = true;
   }
   if (isValidIsoDate(obj.playedDate)) {
     result.playedDate = obj.playedDate;
@@ -935,6 +1101,8 @@ function hasAnyExtractedField(fields: ExtractedFields): boolean {
   return (
     fields.title !== undefined ||
     fields.platform !== undefined ||
+    fields.genre !== undefined ||
+    fields.skipGenre === true ||
     fields.playedDate !== undefined ||
     fields.gameplay !== undefined ||
     fields.story !== undefined ||
@@ -956,6 +1124,13 @@ function mergeExtractedFields(draft: AssistantDraft, extracted: ExtractedFields)
   }
   if (extracted.platform) {
     next.platform = extracted.platform;
+  }
+  if (extracted.skipGenre) {
+    next.genre = '';
+    next.genreAsked = true;
+  } else if (extracted.genre !== undefined) {
+    next.genre = extracted.genre;
+    next.genreAsked = true;
   }
   if (extracted.playedDate) {
     next.playedDate = extracted.playedDate;
@@ -995,6 +1170,7 @@ function renderStars(count: number): string {
 function buildSummaryReply(draft: AssistantDraft, updatedInConfirm: boolean): string {
   const title = draft.title ?? '';
   const platform = draft.platform ?? '';
+  const genre = draft.genre?.trim() ?? '';
   const playedDate = draft.playedDate ? formatDateForSummary(draft.playedDate) : '';
   const gameplay = draft.ratings?.gameplay ?? 3;
   const story = draft.ratings?.story ?? 3;
@@ -1008,16 +1184,23 @@ function buildSummaryReply(draft: AssistantDraft, updatedInConfirm: boolean): st
     ? 'He actualizado el resumen con tu cambio:'
     : '¡Genial! Aquí tienes el resumen del juego listo para guardar:';
 
-  return [
+  const lines = [
     header,
     `• **Título:** ${title}`,
     `• **Plataforma:** ${platform}`,
+  ];
+  if (genre) {
+    lines.push(`• **Tipo de juego:** ${genre}`);
+  }
+  lines.push(
     `• **Fecha:** ${playedDate}`,
     `• **Valoraciones:** Jugabilidad ${renderStars(gameplay)} · Historia ${renderStars(story)} · Música ${renderStars(music)}`,
     `• **Notas:** ${notesText}`,
     '',
     `${coverNote} ¿Confirmas para añadirlo? (Responde «sí» para guardar o indícame si quieres cambiar algún dato).`,
-  ].join('\n');
+  );
+
+  return lines.join('\n');
 }
 
 function getPromptForField(field: AssistantField): string {
@@ -1034,6 +1217,8 @@ function getPromptForField(field: AssistantField): string {
       return '¿En qué fecha lo jugaste? Puedes decirme «hoy», «ayer» o una fecha como 15/03/2026.';
     case 'platform':
       return '¿En qué plataforma lo jugaste?';
+    case 'genre':
+      return '¿Qué tipo o género de juego es? (Por ejemplo: RPG, Acción, Aventura, Plataformas, Metroidvania... o dime «omitir»)';
     case 'notes':
       return '¿Quieres añadir alguna nota o comentario libre sobre el juego? Si no, dime «no» u «omitir».';
   }
@@ -1048,7 +1233,7 @@ function buildNextReply(
 ): string {
   if (nextField === 'confirm') {
     if (wasInConfirm && !hasAnyExtractedField(extracted) && hadUserMessage) {
-      return 'No he detectado ningún cambio. Si todo está correcto, responde «sí» o «guardar» para añadirlo, o dime qué campo quieres modificar (por ejemplo, «cambia la historia a 5» o «plataforma PS5»).';
+      return 'No he detectado ningún cambio. Si todo está correcto, responde «sí» o «guardar» para añadirlo, o dime qué campo quieres modificar (por ejemplo, «cambia la historia a 5», «plataforma PS5» o «tipo RPG»).';
     }
     return buildSummaryReply(draft, wasInConfirm);
   }
@@ -1070,6 +1255,7 @@ function buildNextReply(
   if (extracted.music !== undefined) acks.push(`Música ${extracted.music}/5`);
   if (extracted.playedDate) acks.push(`fecha ${formatDateForSummary(extracted.playedDate)}`);
   if (extracted.platform) acks.push(`en **${extracted.platform}**`);
+  if (extracted.genre) acks.push(`tipo **${extracted.genre}**`);
 
   if (acks.length === 0) {
     return question;

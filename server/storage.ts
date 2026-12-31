@@ -16,6 +16,7 @@ export interface GameRecord {
   id: string;
   title: string;
   platform: string;
+  genre: string;
   status: GameStatus;
   playedDate: string;
   ratings: GameRatings;
@@ -28,6 +29,7 @@ export interface GameRecord {
 export interface GameInput {
   title: string;
   platform: string;
+  genre?: string;
   status?: GameStatus;
   playedDate: string;
   ratings: GameRatings;
@@ -39,6 +41,7 @@ interface SupabaseGameRow {
   id: string;
   title: string;
   platform: string;
+  genre?: string | null;
   status?: GameStatus | null;
   played_date: string | null;
   rating_gameplay: number;
@@ -66,6 +69,7 @@ function mapRowToGameRecord(row: SupabaseGameRow): GameRecord {
     id: row.id,
     title: row.title,
     platform: row.platform,
+    genre: row.genre ?? '',
     status: row.status === 'upcoming' ? 'upcoming' : 'played',
     playedDate: row.played_date ?? '',
     ratings: {
@@ -103,6 +107,7 @@ async function readGamesFromJson(): Promise<GameRecord[]> {
       const g = (item && typeof item === 'object' ? item : {}) as Partial<GameRecord>;
       return {
         ...g,
+        genre: typeof g.genre === 'string' ? g.genre : '',
         status: g.status === 'upcoming' ? 'upcoming' : 'played',
         playedDate: typeof g.playedDate === 'string' ? g.playedDate : '',
       } as GameRecord;
@@ -186,12 +191,14 @@ export function validateGameInput(body: unknown): { ok: true; data: GameInput } 
 
   const coverUrl = typeof input.coverUrl === 'string' ? input.coverUrl.trim() : '';
   const notes = typeof input.notes === 'string' ? input.notes : '';
+  const genre = typeof input.genre === 'string' ? input.genre.trim() : '';
 
   return {
     ok: true,
     data: {
       title,
       platform,
+      genre,
       status,
       playedDate,
       ratings: {
@@ -209,6 +216,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const status: GameStatus = input.status ?? 'played';
+  const genre = input.genre ?? '';
   const supabase = getSupabaseClient();
 
   if (supabase) {
@@ -218,6 +226,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
         id,
         title: input.title,
         platform: input.platform,
+        genre,
         status,
         played_date: input.playedDate || null,
         rating_gameplay: input.ratings.gameplay,
@@ -243,6 +252,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
     id,
     title: input.title,
     platform: input.platform,
+    genre,
     status,
     playedDate: input.playedDate,
     ratings: input.ratings,
@@ -258,6 +268,7 @@ export async function createGame(input: GameInput): Promise<GameRecord> {
 
 export async function updateGame(id: string, input: GameInput): Promise<GameRecord | null> {
   const status: GameStatus = input.status ?? 'played';
+  const genre = input.genre ?? '';
   const supabase = getSupabaseClient();
   if (supabase) {
     if (!isValidUuid(id)) {
@@ -269,6 +280,7 @@ export async function updateGame(id: string, input: GameInput): Promise<GameReco
       .update({
         title: input.title,
         platform: input.platform,
+        genre,
         status,
         played_date: input.playedDate || null,
         rating_gameplay: input.ratings.gameplay,
@@ -301,6 +313,7 @@ export async function updateGame(id: string, input: GameInput): Promise<GameReco
     ...games[index],
     title: input.title,
     platform: input.platform,
+    genre,
     status,
     playedDate: input.playedDate,
     ratings: input.ratings,

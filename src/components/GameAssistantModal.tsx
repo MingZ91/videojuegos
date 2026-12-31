@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Send, Star, X } from 'lucide-react';
 import { sendAssistantTurnApi } from '../api/gamesApi';
 import {
+  DEFAULT_GENRES,
   DEFAULT_PLATFORMS,
   formatPlayedDate,
   type AssistantDraft,
@@ -23,6 +24,7 @@ const INITIAL_ASSISTANT_MESSAGE: AssistantMessage = {
 };
 
 const QUICK_PLATFORMS = DEFAULT_PLATFORMS.filter((platform) => platform !== 'Otra');
+const QUICK_GENRES = DEFAULT_GENRES.filter((genre) => genre !== 'Otro');
 
 const INPUT_PLACEHOLDERS: Record<AssistantField | 'confirm', string> = {
   title: 'Escribe el título del videojuego...',
@@ -31,6 +33,7 @@ const INPUT_PLACEHOLDERS: Record<AssistantField | 'confirm', string> = {
   music: 'Valora la música del 1 al 5...',
   playedDate: 'Ej. hoy, ayer, 15 de marzo de 2026...',
   platform: 'Escribe la plataforma o consola...',
+  genre: 'Indica el tipo de juego o escribe "omitir"...',
   notes: 'Añade una nota opcional o escribe "omitir"...',
   confirm: 'Confirma para guardar o indica qué quieres cambiar...',
 };
@@ -60,6 +63,7 @@ function buildGameInput(draft: AssistantDraft): GameInput | null {
   return {
     title,
     platform,
+    genre: draft.genre?.trim() ?? '',
     playedDate,
     ratings: { gameplay, story, music },
     notes: draft.notes?.trim() ?? '',
@@ -254,6 +258,32 @@ export function GameAssistantModal({
       );
     }
 
+    if (nextField === 'genre') {
+      return (
+        <div className="assistant-quick" role="group" aria-label="Tipos de juego habituales">
+          {QUICK_GENRES.map((genre) => (
+            <button
+              key={genre}
+              type="button"
+              className="assistant-quick__btn"
+              disabled={isBusy}
+              onClick={() => void submitMessage(genre)}
+            >
+              {genre}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="assistant-quick__btn"
+            disabled={isBusy}
+            onClick={() => void submitMessage('Omitir')}
+          >
+            Omitir
+          </button>
+        </div>
+      );
+    }
+
     if (nextField === 'notes') {
       return (
         <div className="assistant-quick" role="group" aria-label="Opciones de notas">
@@ -394,8 +424,10 @@ export function GameAssistantModal({
 
                   <div className="assistant-summary__meta">
                     <h3 className="assistant-summary__title">{draft.title}</h3>
-                    {draft.platform && (
-                      <p className="assistant-summary__line">{draft.platform}</p>
+                    {(draft.platform || draft.genre) && (
+                      <p className="assistant-summary__line">
+                        {[draft.platform, draft.genre].filter(Boolean).join(' · ')}
+                      </p>
                     )}
                     {draft.playedDate && (
                       <p className="assistant-summary__line tabular">

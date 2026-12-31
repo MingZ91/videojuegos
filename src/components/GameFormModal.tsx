@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import { searchCoversApi } from '../api/gamesApi';
 import {
+  DEFAULT_GENRES,
   DEFAULT_PLATFORMS,
   type AssistantDraft,
   type CoverCandidate,
@@ -46,12 +47,23 @@ export function GameFormModal({
     ? (DEFAULT_PLATFORMS as readonly string[]).includes(seedPlatform)
     : true;
 
+  const seedGenre = (initialGame?.genre ?? initialDraft?.genre ?? '').trim();
+  const seedGenreIsPreset = seedGenre
+    ? (DEFAULT_GENRES as readonly string[]).includes(seedGenre) && seedGenre !== 'Otro'
+    : true;
+
   const [title, setTitle] = useState(initialGame?.title ?? initialDraft?.title ?? '');
   const [platformChoice, setPlatformChoice] = useState(
     seedPlatform ? (seedIsPreset ? seedPlatform : 'Otra') : 'PC',
   );
   const [customPlatform, setCustomPlatform] = useState(
     seedPlatform && !seedIsPreset ? seedPlatform : '',
+  );
+  const [genreChoice, setGenreChoice] = useState(
+    seedGenre ? (seedGenreIsPreset ? seedGenre : 'Otro') : '',
+  );
+  const [customGenre, setCustomGenre] = useState(
+    seedGenre && !seedGenreIsPreset ? seedGenre : '',
   );
   const [playedDate, setPlayedDate] = useState(
     initialGame?.playedDate || initialDraft?.playedDate || getTodayIso(),
@@ -146,6 +158,8 @@ export function GameFormModal({
     const cleanTitle = title.trim();
     const resolvedPlatform =
       platformChoice === 'Otra' ? customPlatform.trim() : platformChoice;
+    const resolvedGenre =
+      genreChoice === 'Otro' ? customGenre.trim() : genreChoice;
 
     if (!cleanTitle) {
       setError('Escribe el nombre del videojuego.');
@@ -168,6 +182,7 @@ export function GameFormModal({
           ? {
               title: cleanTitle,
               platform: resolvedPlatform,
+              genre: resolvedGenre,
               status: 'upcoming',
               playedDate: '',
               ratings: { gameplay: 3, story: 3, music: 3 },
@@ -177,6 +192,7 @@ export function GameFormModal({
           : {
               title: cleanTitle,
               platform: resolvedPlatform,
+              genre: resolvedGenre,
               status: 'played',
               playedDate,
               ratings: { gameplay, story, music },
@@ -277,22 +293,43 @@ export function GameFormModal({
             </div>
 
             {isUpcomingForm ? (
-              <div className="field">
-                <label htmlFor="game-platform" className="field__label">
-                  Plataforma
-                </label>
-                <select
-                  id="game-platform"
-                  className="field__input"
-                  value={platformChoice}
-                  onChange={(e) => setPlatformChoice(e.target.value)}
-                >
-                  {DEFAULT_PLATFORMS.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="game-platform" className="field__label">
+                    Plataforma
+                  </label>
+                  <select
+                    id="game-platform"
+                    className="field__input"
+                    value={platformChoice}
+                    onChange={(e) => setPlatformChoice(e.target.value)}
+                  >
+                    {DEFAULT_PLATFORMS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="game-genre" className="field__label">
+                    Tipo de juego (opcional)
+                  </label>
+                  <select
+                    id="game-genre"
+                    className="field__input"
+                    value={genreChoice}
+                    onChange={(e) => setGenreChoice(e.target.value)}
+                  >
+                    <option value="">Sin especificar</option>
+                    {DEFAULT_GENRES.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             ) : (
               <div className="form-grid">
@@ -343,6 +380,43 @@ export function GameFormModal({
                   value={customPlatform}
                   onChange={(e) => setCustomPlatform(e.target.value)}
                   required
+                />
+              </div>
+            )}
+
+            {!isUpcomingForm && (
+              <div className="field">
+                <label htmlFor="game-genre" className="field__label">
+                  Tipo de juego (opcional)
+                </label>
+                <select
+                  id="game-genre"
+                  className="field__input"
+                  value={genreChoice}
+                  onChange={(e) => setGenreChoice(e.target.value)}
+                >
+                  <option value="">Sin especificar</option>
+                  {DEFAULT_GENRES.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {genreChoice === 'Otro' && (
+              <div className="field">
+                <label htmlFor="game-custom-genre" className="field__label">
+                  Tipo de juego personalizado
+                </label>
+                <input
+                  id="game-custom-genre"
+                  type="text"
+                  className="field__input"
+                  placeholder="Ej. Soulslike, Novela visual, Lucha..."
+                  value={customGenre}
+                  onChange={(e) => setCustomGenre(e.target.value)}
                 />
               </div>
             )}

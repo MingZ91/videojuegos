@@ -25,6 +25,8 @@ export function GameDetailDrawer({
   const isUpcoming = game.status === 'upcoming';
   const average = getAverageRating(game.ratings);
   const showImage = Boolean(game.coverUrl) && !imgFailed;
+  const genre = (game.genre ?? '').trim();
+  const platformLine = genre ? `${game.platform} · ${genre}` : game.platform;
 
   useEffect(() => {
     setImgFailed(false);
@@ -92,7 +94,7 @@ export function GameDetailDrawer({
 
             <div className="detail-hero__meta">
               <h3 className="detail-hero__game-title">{game.title}</h3>
-              <p className="detail-hero__line">{game.platform}</p>
+              <p className="detail-hero__line">{platformLine}</p>
               {!isUpcoming && game.playedDate && (
                 <p className="detail-hero__line tabular">
                   Jugado el {formatPlayedDate(game.playedDate)}

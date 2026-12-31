@@ -10,6 +10,7 @@ export interface Game {
   id: string;
   title: string;
   platform: string;
+  genre: string;
   status: GameStatus;
   playedDate: string;
   ratings: GameRatings;
@@ -22,6 +23,7 @@ export interface Game {
 export interface GameInput {
   title: string;
   platform: string;
+  genre?: string;
   status?: GameStatus;
   playedDate: string;
   ratings: GameRatings;
@@ -49,11 +51,14 @@ export type AssistantField =
   | 'music'
   | 'playedDate'
   | 'platform'
+  | 'genre'
   | 'notes';
 
 export interface AssistantDraft {
   title?: string;
   platform?: string;
+  genre?: string;
+  genreAsked?: boolean;
   playedDate?: string;
   ratings?: {
     gameplay?: number;
@@ -83,6 +88,8 @@ export interface AssistantTurnResponse {
 
 export type SortOption = 'date-desc' | 'date-asc' | 'alpha-asc' | 'alpha-desc';
 
+export type RatingFilterOption = '' | '4.5' | '4' | '3' | 'under-3';
+
 export const DEFAULT_PLATFORMS = [
   'PC',
   'PlayStation 5',
@@ -93,6 +100,25 @@ export const DEFAULT_PLATFORMS = [
   'Steam Deck',
   'Retro',
   'Otra',
+] as const;
+
+export const DEFAULT_GENRES = [
+  'Acción',
+  'Aventura',
+  'RPG',
+  'Metroidvania',
+  'Plataformas',
+  'Roguelike',
+  'Shooter',
+  'Estrategia',
+  'Terror',
+  'Puzle',
+  'Simulación',
+  'Deportes',
+  'Conducción',
+  'Indie',
+  'Mundo abierto',
+  'Otro',
 ] as const;
 
 export function getAverageRating(ratings: GameRatings): number {
