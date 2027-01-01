@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Game, GameInput, GameStatus } from '../../shared/types.js';
-import { clampRating } from './validation.js';
+import { clampRating, normalizeGameStatus } from './validation.js';
 
 export interface SupabaseGameRow {
   id: string;
@@ -10,9 +10,9 @@ export interface SupabaseGameRow {
   genre?: string | null;
   status?: GameStatus | null;
   played_date: string | null;
-  rating_gameplay: number;
-  rating_story: number;
-  rating_music: number;
+  rating_gameplay: number | null;
+  rating_story: number | null;
+  rating_music: number | null;
   notes: string | null;
   cover_url: string | null;
   created_at: string;
@@ -32,7 +32,7 @@ export function mapRowToGameRecord(row: SupabaseGameRow): Game {
     title: row.title,
     platform: row.platform,
     genre: row.genre ?? '',
-    status: row.status === 'upcoming' ? 'upcoming' : 'played',
+    status: normalizeGameStatus(row.status),
     playedDate: row.played_date ?? '',
     ratings: {
       gameplay: clampRating(row.rating_gameplay),

@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { FilterBar } from './components/FilterBar';
-import { GameAssistantModal } from './components/GameAssistantModal';
 import { GameDetailDrawer } from './components/GameDetailDrawer';
 import { GameFormModal } from './components/GameFormModal';
 import { GameGrid } from './components/GameGrid';
 import { Header } from './components/Header';
 import { useGameFilters } from './hooks/useGameFilters';
 import { useGames } from './hooks/useGames';
-import type {
-  AssistantDraft,
-  Game,
-  GameInput,
-  GameStatus,
-} from './types';
+import type { Game, GameInput, GameStatus } from './types';
 
 export function App() {
   const { games, loading, error, saveGame, deleteGame } = useGames();
@@ -39,48 +33,19 @@ export function App() {
   } = useGameFilters(games);
 
   const [activeGame, setActiveGame] = useState<Game | null>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<Game | null>(null);
-  const [formDraft, setFormDraft] = useState<AssistantDraft | null>(null);
   const [formTargetStatus, setFormTargetStatus] = useState<GameStatus>('played');
 
-  function openNewGameAssistant() {
-    setEditingGame(null);
-    setFormDraft(null);
-    setFormOpen(false);
-    setAssistantOpen(true);
-  }
-
-  function openNewUpcomingForm() {
-    setActiveGame(null);
-    setAssistantOpen(false);
-    setEditingGame(null);
-    setFormDraft(null);
-    setFormTargetStatus('upcoming');
-    setFormOpen(true);
-  }
-
   function handlePrimaryAddAction() {
-    if (activeTab === 'upcoming') {
-      openNewUpcomingForm();
-    } else {
-      openNewGameAssistant();
-    }
-  }
-
-  function handleSwitchToManual(draft: AssistantDraft) {
-    setAssistantOpen(false);
+    setActiveGame(null);
     setEditingGame(null);
-    setFormDraft(draft);
-    setFormTargetStatus('played');
+    setFormTargetStatus(activeTab === 'upcoming' ? 'upcoming' : 'played');
     setFormOpen(true);
   }
 
   function openEditGameForm(game: Game) {
     setActiveGame(null);
-    setAssistantOpen(false);
-    setFormDraft(null);
     setEditingGame(game);
     setFormTargetStatus(game.status === 'upcoming' ? 'upcoming' : 'played');
     setFormOpen(true);
@@ -88,8 +53,6 @@ export function App() {
 
   function openMarkAsPlayedForm(game: Game) {
     setActiveGame(null);
-    setAssistantOpen(false);
-    setFormDraft(null);
     setEditingGame(game);
     setFormTargetStatus('played');
     setFormOpen(true);
@@ -189,23 +152,13 @@ export function App() {
         />
       )}
 
-      {assistantOpen && (
-        <GameAssistantModal
-          onClose={() => setAssistantOpen(false)}
-          onSave={(input) => handleSaveGame(input)}
-          onSwitchToManual={handleSwitchToManual}
-        />
-      )}
-
       {formOpen && (
         <GameFormModal
           initialGame={editingGame}
-          initialDraft={formDraft}
           targetStatus={formTargetStatus}
           onClose={() => {
             setFormOpen(false);
             setEditingGame(null);
-            setFormDraft(null);
           }}
           onSave={handleSaveGame}
         />

@@ -1,10 +1,4 @@
-import type {
-  AssistantTurnRequest,
-  AssistantTurnResponse,
-  CoverCandidate,
-  Game,
-  GameInput,
-} from '../types';
+import type { CoverCandidate, Game, GameInput } from '../types';
 
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -57,17 +51,4 @@ export async function searchCoversApi(query: string, signal?: AbortSignal): Prom
   if (trimmed.length < 2) return [];
   const res = await fetch(`/api/covers/search?q=${encodeURIComponent(trimmed)}`, { signal });
   return parseJson<CoverCandidate[]>(res);
-}
-
-export async function sendAssistantTurnApi(
-  payload: AssistantTurnRequest,
-  signal?: AbortSignal,
-): Promise<AssistantTurnResponse> {
-  const res = await fetch('/api/ai/game-assistant', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  });
-  return parseJson<AssistantTurnResponse>(res);
 }

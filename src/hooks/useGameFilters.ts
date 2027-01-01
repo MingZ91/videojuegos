@@ -53,7 +53,8 @@ export function useGameFilters(games: Game[]) {
       let matchesRating = true;
       if (activeTab === 'played' && selectedRating) {
         const avg = getAverageRating(g.ratings);
-        if (selectedRating === '4.5') matchesRating = avg >= 4.5;
+        if (avg === null) matchesRating = false;
+        else if (selectedRating === '4.5') matchesRating = avg >= 4.5;
         else if (selectedRating === '4') matchesRating = avg >= 4;
         else if (selectedRating === '3') matchesRating = avg >= 3;
         else if (selectedRating === 'under-3') matchesRating = avg < 3;

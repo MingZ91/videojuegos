@@ -10,10 +10,6 @@ import {
   validateGameInput,
 } from './storage.js';
 import { searchGameCovers } from './coverSearch.js';
-import {
-  processAssistantTurn,
-  validateAssistantTurnRequest,
-} from './aiAssistant.js';
 import { formatStorageError } from './storage/errors.js';
 
 const app = express();
@@ -102,20 +98,6 @@ app.get('/api/covers/search', async (req, res) => {
     res.json(results);
   } catch {
     res.status(500).json({ error: 'Error al buscar portadas.' });
-  }
-});
-
-app.post('/api/ai/game-assistant', async (req, res) => {
-  const validated = validateAssistantTurnRequest(req.body);
-  if (!validated.ok) {
-    res.status(400).json({ error: validated.error });
-    return;
-  }
-  try {
-    const result = await processAssistantTurn(validated.data);
-    res.status(200).json(result);
-  } catch {
-    res.status(500).json({ error: 'No se pudo procesar el turno del asistente.' });
   }
 });
 

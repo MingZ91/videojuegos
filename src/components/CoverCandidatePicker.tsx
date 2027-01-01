@@ -3,7 +3,7 @@ import type { CoverCandidate } from '../types';
 interface CoverCandidatePickerProps {
   candidates: CoverCandidate[];
   selectedUrl: string;
-  onSelect: (coverUrl: string) => void;
+  onSelect: (candidate: CoverCandidate) => void;
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
@@ -32,7 +32,7 @@ export function CoverCandidatePicker({
             title={`${item.title} (${item.source})`}
             className={`cover-option ${selected ? 'cover-option--selected' : ''}`}
             disabled={disabled}
-            onClick={() => onSelect(item.coverUrl)}
+            onClick={() => onSelect(item)}
           >
             <img src={item.coverUrl} alt={item.title} loading="lazy" />
           </button>

@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Loader2, Search, Star, X } from 'lucide-react';
 import { useCoverSearch } from '../hooks/useCoverSearch';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import {
   DEFAULT_GENRES,
   DEFAULT_PLATFORMS,
+  getAverageRating,
   getTodayIso,
-  type AssistantDraft,
   type Game,
   type GameInput,
   type GameStatus,
@@ -16,7 +16,6 @@ import { StarRating } from './StarRating';
 
 interface GameFormModalProps {
   initialGame?: Game | null;
-  initialDraft?: AssistantDraft | null;
   targetStatus?: GameStatus;
   onClose: () => void;
   onSave: (input: GameInput, id?: string) => Promise<void>;
@@ -24,7 +23,6 @@ interface GameFormModalProps {
 
 export function GameFormModal({
   initialGame,
-  initialDraft,
   targetStatus,
   onClose,
   onSave,
@@ -36,17 +34,30 @@ export function GameFormModal({
     initialGame && initialGame.status === 'upcoming' && effectiveStatus === 'played',
   );
 
-  const seedPlatform = initialGame?.platform ?? initialDraft?.platform;
+  const seedPlatform = initialGame?.platform;
   const seedIsPreset = seedPlatform
     ? (DEFAULT_PLATFORMS as readonly string[]).includes(seedPlatform)
     : true;
 
-  const seedGenre = (initialGame?.genre ?? initialDraft?.genre ?? '').trim();
+  const seedGenre = (initialGame?.genre ?? '').trim();
   const seedGenreIsPreset = seedGenre
     ? (DEFAULT_GENRES as readonly string[]).includes(seedGenre) && seedGenre !== 'Otro'
     : true;
 
-  const [title, setTitle] = useState(initialGame?.title ?? initialDraft?.title ?? '');
+  const allInitialRatingsNull = Boolean(
+    initialGame &&
+      initialGame.ratings.gameplay === null &&
+      initialGame.ratings.story === null &&
+      initialGame.ratings.music === null,
+  );
+
+  function resolveInitialRating(val: number | null | undefined): number | null {
+    if (!initialGame) return 4;
+    if (isConvertingToPlayed && allInitialRatingsNull) return 4;
+    return val ?? null;
+  }
+
+  const [title, setTitle] = useState(initialGame?.title ?? '');
   const [platformChoice, setPlatformChoice] = useState(
     seedPlatform ? (seedIsPreset ? seedPlatform : 'Otra') : 'PC',
   );
@@ -60,24 +71,37 @@ export function GameFormModal({
     seedGenre && !seedGenreIsPreset ? seedGenre : '',
   );
   const [playedDate, setPlayedDate] = useState(
-    initialGame?.playedDate || initialDraft?.playedDate || getTodayIso(),
+    initialGame?.playedDate || getTodayIso(),
   );
-  const [gameplay, setGameplay] = useState(
-    initialGame?.ratings.gameplay ?? initialDraft?.ratings?.gameplay ?? 4,
+  const [gameplay, setGameplay] = useState<number | null>(() =>
+    resolveInitialRating(initialGame?.ratings.gameplay),
   );
-  const [story, setStory] = useState(
-    initialGame?.ratings.story ?? initialDraft?.ratings?.story ?? 4,
+  const [story, setStory] = useState<number | null>(() =>
+    resolveInitialRating(initialGame?.ratings.story),
   );
-  const [music, setMusic] = useState(
-    initialGame?.ratings.music ?? initialDraft?.ratings?.music ?? 4,
+  const [music, setMusic] = useState<number | null>(() =>
+    resolveInitialRating(initialGame?.ratings.music),
   );
-  const [notes, setNotes] = useState(initialGame?.notes ?? initialDraft?.notes ?? '');
-  const [coverUrl, setCoverUrl] = useState(
-    initialGame?.coverUrl ?? initialDraft?.coverUrl ?? '',
-  );
+  const [notes, setNotes] = useState(initialGame?.notes ?? '');
+  const [coverUrl, setCoverUrl] = useState(initialGame?.coverUrl ?? '');
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>('');
+
+  const manualGenreTouchedRef = useRef<boolean>(Boolean(seedGenre));
+
+  const applyAutoGenre = useCallback((detected: string) => {
+    if (manualGenreTouchedRef.current) return;
+    const clean = detected.trim();
+    if (!clean) return;
+    if ((DEFAULT_GENRES as readonly string[]).includes(clean) && clean !== 'Otro') {
+      setGenreChoice(clean);
+      setCustomGenre('');
+    } else {
+      setGenreChoice('Otro');
+      setCustomGenre(clean);
+    }
+  }, []);
 
   const {
     candidates,
@@ -88,11 +112,14 @@ export function GameFormModal({
   } = useCoverSearch({
     title,
     autoSearch: !isEditing,
-    initialManualCoverTouched: Boolean(initialGame?.coverUrl || initialDraft?.coverUrl),
+    initialManualCoverTouched: Boolean(initialGame?.coverUrl),
     onAutoSelectCover: setCoverUrl,
+    onAutoGenre: applyAutoGenre,
   });
 
   useEscapeKey(onClose);
+
+  const liveAverage = getAverageRating({ gameplay, story, music });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -126,7 +153,7 @@ export function GameFormModal({
               genre: resolvedGenre,
               status: 'upcoming',
               playedDate: '',
-              ratings: { gameplay: 3, story: 3, music: 3 },
+              ratings: { gameplay: null, story: null, music: null },
               notes,
               coverUrl: coverUrl.trim(),
             }
@@ -229,7 +256,7 @@ export function GameFormModal({
                 </button>
               </div>
               <p className="field__hint">
-                Al escribir el título se busca automáticamente la portada en Steam, Nintendo y Wikipedia.
+                Al escribir el título se busca automáticamente la portada y el tipo de juego en Steam, Nintendo y Wikipedia.
               </p>
             </div>
 
@@ -261,7 +288,10 @@ export function GameFormModal({
                     id="game-genre"
                     className="field__input"
                     value={genreChoice}
-                    onChange={(e) => setGenreChoice(e.target.value)}
+                    onChange={(e) => {
+                      manualGenreTouchedRef.current = true;
+                      setGenreChoice(e.target.value);
+                    }}
                   >
                     <option value="">Sin especificar</option>
                     {DEFAULT_GENRES.map((g) => (
@@ -334,7 +364,10 @@ export function GameFormModal({
                   id="game-genre"
                   className="field__input"
                   value={genreChoice}
-                  onChange={(e) => setGenreChoice(e.target.value)}
+                  onChange={(e) => {
+                    manualGenreTouchedRef.current = true;
+                    setGenreChoice(e.target.value);
+                  }}
                 >
                   <option value="">Sin especificar</option>
                   {DEFAULT_GENRES.map((g) => (
@@ -357,7 +390,10 @@ export function GameFormModal({
                   className="field__input"
                   placeholder="Ej. Soulslike, Novela visual, Lucha..."
                   value={customGenre}
-                  onChange={(e) => setCustomGenre(e.target.value)}
+                  onChange={(e) => {
+                    manualGenreTouchedRef.current = true;
+                    setCustomGenre(e.target.value);
+                  }}
                 />
               </div>
             )}
@@ -372,9 +408,12 @@ export function GameFormModal({
                 candidates={candidates}
                 selectedUrl={coverUrl}
                 ariaLabel="Portadas encontradas"
-                onSelect={(url) => {
+                onSelect={(candidate) => {
                   markCoverTouched();
-                  setCoverUrl(url);
+                  setCoverUrl(candidate.coverUrl);
+                  if (!manualGenreTouchedRef.current && candidate.genre) {
+                    applyAutoGenre(candidate.genre);
+                  }
                 }}
               />
 
@@ -410,30 +449,81 @@ export function GameFormModal({
                 <span className="field__label">Valoración por estrellas</span>
                 <div className="ratings-editor__row">
                   <span className="ratings-editor__label">Jugabilidad</span>
-                  <StarRating
-                    value={gameplay}
-                    onChange={setGameplay}
-                    size={20}
-                    label="Valoración de jugabilidad"
-                  />
+                  <div className="ratings-editor__controls">
+                    <StarRating
+                      value={gameplay}
+                      onChange={setGameplay}
+                      size={20}
+                      label="Valoración de jugabilidad"
+                    />
+                    <button
+                      type="button"
+                      className={`rating-na-btn ${gameplay === null ? 'rating-na-btn--active' : ''}`}
+                      aria-pressed={gameplay === null}
+                      onClick={() => setGameplay(gameplay === null ? 3 : null)}
+                    >
+                      No aplica
+                    </button>
+                  </div>
                 </div>
                 <div className="ratings-editor__row">
                   <span className="ratings-editor__label">Historia</span>
-                  <StarRating
-                    value={story}
-                    onChange={setStory}
-                    size={20}
-                    label="Valoración de historia"
-                  />
+                  <div className="ratings-editor__controls">
+                    <StarRating
+                      value={story}
+                      onChange={setStory}
+                      size={20}
+                      label="Valoración de historia"
+                    />
+                    <button
+                      type="button"
+                      className={`rating-na-btn ${story === null ? 'rating-na-btn--active' : ''}`}
+                      aria-pressed={story === null}
+                      onClick={() => setStory(story === null ? 3 : null)}
+                    >
+                      No aplica
+                    </button>
+                  </div>
                 </div>
                 <div className="ratings-editor__row">
                   <span className="ratings-editor__label">Música</span>
-                  <StarRating
-                    value={music}
-                    onChange={setMusic}
-                    size={20}
-                    label="Valoración de música"
-                  />
+                  <div className="ratings-editor__controls">
+                    <StarRating
+                      value={music}
+                      onChange={setMusic}
+                      size={20}
+                      label="Valoración de música"
+                    />
+                    <button
+                      type="button"
+                      className={`rating-na-btn ${music === null ? 'rating-na-btn--active' : ''}`}
+                      aria-pressed={music === null}
+                      onClick={() => setMusic(music === null ? 3 : null)}
+                    >
+                      No aplica
+                    </button>
+                  </div>
+                </div>
+                <div className="ratings-editor__summary">
+                  <span className="ratings-editor__summary-label">
+                    Calificación general (media)
+                  </span>
+                  <span className="ratings-editor__summary-value tabular">
+                    {liveAverage !== null ? (
+                      <>
+                        <Star
+                          size={16}
+                          className="star-rating__star--filled"
+                          fill="currentColor"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{liveAverage.toFixed(1)} / 5</span>
+                      </>
+                    ) : (
+                      <span className="ratings-editor__summary-na">No aplica</span>
+                    )}
+                  </span>
                 </div>
               </div>
             )}

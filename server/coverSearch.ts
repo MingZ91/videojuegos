@@ -4,10 +4,145 @@ import type { CoverCandidate } from '../shared/types.js';
 export type { CoverCandidate };
 
 const FETCH_TIMEOUT_MS = 4000;
+const STEAM_DETAILS_TIMEOUT_MS = 2500;
 const USER_AGENT = 'VideojuegosArchive/1.0 (local personal library)';
 const IDEAL_RATIO = 2 / 3; // 0.667 (marco 2:3)
 const MIN_VERTICAL_RATIO = 0.55;
 const MAX_VERTICAL_RATIO = 0.85;
+
+const GENRE_PRIORITY = [
+  'Metroidvania',
+  'Roguelike',
+  'RPG',
+  'Shooter',
+  'Terror',
+  'Plataformas',
+  'Estrategia',
+  'Puzle',
+  'Simulación',
+  'Deportes',
+  'Conducción',
+  'Aventura',
+  'Acción',
+  'Mundo abierto',
+  'Indie',
+] as const;
+
+type DefaultGenre = (typeof GENRE_PRIORITY)[number];
+
+const GENRE_RANK = new Map<string, number>(
+  GENRE_PRIORITY.map((genre, index) => [genre, index]),
+);
+
+const WIKI_GENRE_PATTERNS: ReadonlyArray<[RegExp, DefaultGenre]> = [
+  [/\bmetroidvania\b/i, 'Metroidvania'],
+  [/\broguelike\b|\broguelite\b/i, 'Roguelike'],
+  [/\brole[- ]playing\b|\bjrpg\b|\barpg\b|\bmmorpg\b|\brpg\b/i, 'RPG'],
+  [
+    /\bfirst[- ]person shooter\b|\bthird[- ]person shooter\b|\bshoot 'em up\b|\bshooter\b/i,
+    'Shooter',
+  ],
+  [/\bsurvival horror\b|\bhorror\b/i, 'Terror'],
+  [
+    /\bplatformer\b|\bplatform(?:ing)?\s+(?:video\s+)?game\b|\bside[- ]scrolling\s+platform/i,
+    'Plataformas',
+  ],
+  [/\bstrategy\b|\btactical\b|\breal[- ]time tactics\b|\b4x\b/i, 'Estrategia'],
+  [/\bpuzzle\b/i, 'Puzle'],
+  [
+    /\bsimulation\b|\blife sim\b|\bfarming sim\b|\bcity[- ]building\b/i,
+    'Simulación',
+  ],
+  [/\bracing\b|\bkart\b|\bdriving\b/i, 'Conducción'],
+  [/\bsports?\b|\bfootball\b|\bsoccer\b|\bbasketball\b/i, 'Deportes'],
+  [/\baction[- ]adventure\b|\badventure\b/i, 'Aventura'],
+  [
+    /\baction\b|\bfighting\b|\bhack and slash\b|\bbeat 'em up\b|\bstealth\b|\barcade\b/i,
+    'Acción',
+  ],
+  [/\bopen[- ]world\b/i, 'Mundo abierto'],
+  [/\bindie\b|\bindependent\b/i, 'Indie'],
+];
+
+function normalizeGenreToken(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function mapGenreLabel(raw: string): DefaultGenre | undefined {
+  const norm = normalizeGenreToken(raw);
+  if (!norm) return undefined;
+
+  if (norm.includes('metroidvania')) return 'Metroidvania';
+  if (norm.includes('roguelike') || norm.includes('roguelite')) return 'Roguelike';
+  if (norm === 'rpg' || norm === 'rol' || norm.includes('role playing') || norm.includes('jrpg')) {
+    return 'RPG';
+  }
+  if (norm.includes('shooter') || norm.includes('disparos') || norm.includes('fps')) {
+    return 'Shooter';
+  }
+  if (norm.includes('horror') || norm.includes('terror')) return 'Terror';
+  if (norm.includes('platform') || norm.includes('plataforma')) return 'Plataformas';
+  if (norm.includes('strategy') || norm.includes('estrategia') || norm.includes('tactic')) {
+    return 'Estrategia';
+  }
+  if (norm.includes('puzzle') || norm.includes('puzle') || norm.includes('rompecabezas')) {
+    return 'Puzle';
+  }
+  if (norm.includes('simula')) return 'Simulación';
+  if (norm.includes('sport') || norm.includes('deporte')) return 'Deportes';
+  if (
+    norm.includes('racing') ||
+    norm.includes('carrera') ||
+    norm.includes('conduccion') ||
+    norm.includes('driving')
+  ) {
+    return 'Conducción';
+  }
+  if (norm.includes('open world') || norm.includes('mundo abierto')) return 'Mundo abierto';
+  if (norm.includes('adventure') || norm.includes('aventura')) return 'Aventura';
+  if (
+    norm.includes('action') ||
+    norm.includes('accion') ||
+    norm.includes('fighting') ||
+    norm.includes('lucha') ||
+    norm.includes('arcade')
+  ) {
+    return 'Acción';
+  }
+  if (norm.includes('indie')) return 'Indie';
+
+  return undefined;
+}
+
+function pickBestGenre(labels: string[]): DefaultGenre | undefined {
+  let best: DefaultGenre | undefined;
+  let bestRank = Number.POSITIVE_INFINITY;
+
+  for (const label of labels) {
+    const mapped = mapGenreLabel(label);
+    if (!mapped) continue;
+    const rank = GENRE_RANK.get(mapped) ?? Number.POSITIVE_INFINITY;
+    if (rank < bestRank) {
+      bestRank = rank;
+      best = mapped;
+    }
+  }
+  return best;
+}
+
+function detectGenreFromText(text?: string): DefaultGenre | undefined {
+  if (!text) return undefined;
+  for (const [pattern, genre] of WIKI_GENRE_PATTERNS) {
+    if (pattern.test(text)) return genre;
+  }
+  return undefined;
+}
 
 const EXCLUDED_TITLE_RE =
   /^list of\b|soundtrack|original soundtrack|\bost\b|\(franchise\)|\(series\)|pre-release community/i;
@@ -108,6 +243,33 @@ async function resolveSteamVerticalCover(appId: number, fallbackUrl: string): Pr
   return fallbackUrl;
 }
 
+async function fetchSteamGenre(appId: number): Promise<DefaultGenre | undefined> {
+  try {
+    const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=spanish&filters=genres`;
+    const res = await fetchCoverResource(url, undefined, STEAM_DETAILS_TIMEOUT_MS);
+    if (!res.ok) return undefined;
+
+    const data = (await res.json()) as Record<
+      string,
+      {
+        success?: boolean;
+        data?: {
+          genres?: Array<{ id?: string; description?: string }>;
+        };
+      }
+    >;
+    const entry = data[String(appId)];
+    if (!entry?.success || !Array.isArray(entry.data?.genres)) return undefined;
+
+    const labels = entry.data.genres
+      .map((g) => g.description?.trim() ?? '')
+      .filter(Boolean);
+    return pickBestGenre(labels);
+  } catch {
+    return undefined;
+  }
+}
+
 async function searchSteamCovers(query: string): Promise<ScoredCoverCandidate[]> {
   try {
     const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&l=spanish&cc=ES`;
@@ -122,18 +284,32 @@ async function searchSteamCovers(query: string): Promise<ScoredCoverCandidate[]>
       .filter((item) => queryWantsExtra || !EXCLUDED_STEAM_EXTRA_RE.test(item.name))
       .slice(0, 5);
 
+    const topGenreIds = new Set(
+      [...items]
+        .sort(
+          (a, b) =>
+            computeTitleRelevance(query, b.name) - computeTitleRelevance(query, a.name),
+        )
+        .slice(0, 2)
+        .map((item) => item.id),
+    );
+
     const resolved = await Promise.all(
       items.map(async (item): Promise<ScoredCoverCandidate> => {
         const fallback =
           item.tiny_image ??
           `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${item.id}/header.jpg`;
-        const coverUrl = await resolveSteamVerticalCover(item.id, fallback);
+        const [coverUrl, genre] = await Promise.all([
+          resolveSteamVerticalCover(item.id, fallback),
+          topGenreIds.has(item.id) ? fetchSteamGenre(item.id) : Promise.resolve(undefined),
+        ]);
         const isVertical = coverUrl.includes('library_600x900');
         const aspectRatio = isVertical ? IDEAL_RATIO : 460 / 215;
         return {
           title: item.name,
           coverUrl,
           source: 'Steam',
+          ...(genre ? { genre } : {}),
           aspectRatio,
           isVertical,
           titleRelevance: computeTitleRelevance(query, item.name),
@@ -161,7 +337,8 @@ async function searchNintendoCovers(query: string): Promise<ScoredCoverCandidate
   try {
     const url =
       `https://searching.nintendo-europe.com/es/select` +
-      `?q=${encodeURIComponent(query)}&fq=type:GAME&rows=6&wt=json`;
+      `?q=${encodeURIComponent(query)}&fq=type:GAME&rows=6&wt=json` +
+      `&fl=title,image_url,game_categories_txt,pretty_game_categories_txt`;
     const res = await fetchCoverResource(url, undefined, 3500);
     if (!res.ok) return [];
 
@@ -170,6 +347,8 @@ async function searchNintendoCovers(query: string): Promise<ScoredCoverCandidate
         docs?: Array<{
           title?: string;
           image_url?: string;
+          game_categories_txt?: string[];
+          pretty_game_categories_txt?: string[];
         }>;
       };
     };
@@ -190,10 +369,19 @@ async function searchNintendoCovers(query: string): Promise<ScoredCoverCandidate
       const isVertical = isVerticalRatio(aspectRatio);
       if (aspectRatio !== undefined && aspectRatio > 1.1) continue;
 
+      const rawCategories = [
+        ...(Array.isArray(doc.game_categories_txt) ? doc.game_categories_txt : []),
+        ...(Array.isArray(doc.pretty_game_categories_txt)
+          ? doc.pretty_game_categories_txt
+          : []),
+      ];
+      const genre = pickBestGenre(rawCategories);
+
       candidates.push({
         title,
         coverUrl: imageUrl,
         source: 'Nintendo',
+        ...(genre ? { genre } : {}),
         aspectRatio,
         isVertical,
         titleRelevance,
@@ -250,7 +438,8 @@ async function searchWikipediaCovers(query: string): Promise<ScoredCoverCandidat
     const url =
       `https://en.wikipedia.org/w/api.php?action=query&generator=search` +
       `&gsrsearch=${encodeURIComponent(searchTerm)}&gsrlimit=6` +
-      `&prop=pageimages&piprop=thumbnail|original&pithumbsize=600&pilicense=any&format=json&origin=*`;
+      `&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max` +
+      `&piprop=thumbnail|original&pithumbsize=600&pilicense=any&format=json&origin=*`;
 
     const res = await fetchCoverResource(url);
     if (!res.ok) return [];
@@ -262,6 +451,7 @@ async function searchWikipediaCovers(query: string): Promise<ScoredCoverCandidat
           {
             title: string;
             index?: number;
+            extract?: string;
             thumbnail?: WikiImageAsset;
             original?: WikiImageAsset;
           }
@@ -284,10 +474,12 @@ async function searchWikipediaCovers(query: string): Promise<ScoredCoverCandidat
       if (!bestImage) continue;
 
       const isVertical = isVerticalRatio(bestImage.aspectRatio);
+      const genre = detectGenreFromText(page.extract);
       candidates.push({
         title: cleanTitle,
         coverUrl: bestImage.url,
         source: 'Wikipedia',
+        ...(genre ? { genre } : {}),
         aspectRatio: bestImage.aspectRatio,
         isVertical,
         titleRelevance,
@@ -326,6 +518,7 @@ export async function searchGameCovers(query: string): Promise<CoverCandidate[]>
       title: item.title,
       coverUrl: item.coverUrl,
       source: item.source,
+      ...(item.genre ? { genre: item.genre } : {}),
     });
   }
 

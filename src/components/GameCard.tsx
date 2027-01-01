@@ -50,7 +50,7 @@ export function GameCard({ game, onSelect }: GameCardProps) {
             <span className="game-card__date tabular">{formatPlayedDate(game.playedDate)}</span>
           )}
         </div>
-        {!isUpcoming && (
+        {!isUpcoming && average !== null && (
           <div className="game-card__rating-row">
             <StarRating
               value={average}

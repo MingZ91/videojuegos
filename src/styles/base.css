@@ -140,8 +140,7 @@ button {
 .game-card__cover-wrap,
 .detail-hero__cover,
 .cover-option,
-.cover-preview-thumb,
-.assistant-summary__cover {
+.cover-preview-thumb {
   position: relative;
   aspect-ratio: 2 / 3;
   overflow: hidden;
@@ -151,8 +150,7 @@ button {
 .game-card__cover,
 .detail-hero__cover img,
 .cover-option img,
-.cover-preview-thumb img,
-.assistant-summary__cover img {
+.cover-preview-thumb img {
   position: absolute;
   inset: 0;
   width: 100%;

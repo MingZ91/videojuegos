@@ -1,9 +1,25 @@
 import type { GameInput, GameStatus } from '../../shared/types.js';
 
-export function clampRating(value: unknown): number {
+export function clampRating(value: unknown): number | null {
+  if (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    value === 0 ||
+    value === 'na' ||
+    value === 'N/A'
+  ) {
+    return null;
+  }
   const num = Number(value);
-  if (!Number.isFinite(num)) return 3;
+  if (!Number.isFinite(num)) return null;
   return Math.max(1, Math.min(5, Math.round(num)));
+}
+
+export function normalizeGameStatus(value: unknown): GameStatus {
+  if (value === 'playing') return 'playing';
+  if (value === 'upcoming') return 'upcoming';
+  return 'played';
 }
 
 export function validateGameInput(
@@ -21,12 +37,12 @@ export function validateGameInput(
     typeof input.status === 'string' ? input.status.trim() : input.status;
   let status: GameStatus = 'played';
   if (rawStatus !== undefined && rawStatus !== null && rawStatus !== '') {
-    if (rawStatus === 'played' || rawStatus === 'upcoming') {
+    if (rawStatus === 'played' || rawStatus === 'playing' || rawStatus === 'upcoming') {
       status = rawStatus;
     } else {
       return {
         ok: false,
-        error: 'El estado del juego debe ser "played" o "upcoming".',
+        error: 'El estado del juego debe ser "played", "playing" o "upcoming".',
       };
     }
   }

@@ -1,10 +1,4 @@
 export type {
-  AssistantDraft,
-  AssistantField,
-  AssistantMessage,
-  AssistantRole,
-  AssistantTurnRequest,
-  AssistantTurnResponse,
   CoverCandidate,
   Game,
   GameInput,
@@ -20,8 +14,13 @@ export type SortOption = 'date-desc' | 'date-asc' | 'alpha-asc' | 'alpha-desc';
 
 export type RatingFilterOption = '' | '4.5' | '4' | '3' | 'under-3';
 
-export function getAverageRating(ratings: GameRatings): number {
-  return (ratings.gameplay + ratings.story + ratings.music) / 3;
+export function getAverageRating(ratings: GameRatings): number | null {
+  const values = [ratings.gameplay, ratings.story, ratings.music].filter(
+    (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 5,
+  );
+  if (values.length === 0) return null;
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  return sum / values.length;
 }
 
 export function formatPlayedDate(isoDate: string): string {

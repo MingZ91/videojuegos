@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { Game, GameInput, GameStatus } from '../../shared/types.js';
+import { clampRating, normalizeGameStatus } from './validation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
@@ -32,11 +33,19 @@ export async function readGamesFromJson(): Promise<Game[]> {
     if (!Array.isArray(parsed)) return [];
     return parsed.map((item) => {
       const g = (item && typeof item === 'object' ? item : {}) as Partial<Game>;
+      const rawRatings = (g.ratings && typeof g.ratings === 'object'
+        ? g.ratings
+        : {}) as Record<string, unknown>;
       return {
         ...g,
         genre: typeof g.genre === 'string' ? g.genre : '',
-        status: g.status === 'upcoming' ? 'upcoming' : 'played',
+        status: normalizeGameStatus(g.status),
         playedDate: typeof g.playedDate === 'string' ? g.playedDate : '',
+        ratings: {
+          gameplay: clampRating(rawRatings.gameplay),
+          story: clampRating(rawRatings.story),
+          music: clampRating(rawRatings.music),
+        },
       } as Game;
     });
   } catch {

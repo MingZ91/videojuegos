@@ -99,12 +99,15 @@ export function GameDetailDrawer({
                   Jugado el {formatPlayedDate(game.playedDate)}
                 </p>
               )}
-              {!isUpcoming && (
-                <div className="detail-hero__average">
-                  <StarRating value={average} size={17} />
-                  <span>{average.toFixed(1)} / 5</span>
-                </div>
-              )}
+              {!isUpcoming &&
+                (average !== null ? (
+                  <div className="detail-hero__average">
+                    <StarRating value={average} size={17} />
+                    <span>{average.toFixed(1)} / 5</span>
+                  </div>
+                ) : (
+                  <p className="detail-hero__line">Calificación general: No aplica</p>
+                ))}
             </div>
           </div>
 
@@ -114,24 +117,36 @@ export function GameDetailDrawer({
               <div className="rating-breakdown">
                 <div className="rating-breakdown__row">
                   <span className="rating-breakdown__label">Jugabilidad</span>
-                  <span className="rating-breakdown__value">
-                    <StarRating value={game.ratings.gameplay} size={16} />
-                    <span>{game.ratings.gameplay} / 5</span>
-                  </span>
+                  {game.ratings.gameplay !== null ? (
+                    <span className="rating-breakdown__value">
+                      <StarRating value={game.ratings.gameplay} size={16} />
+                      <span>{game.ratings.gameplay} / 5</span>
+                    </span>
+                  ) : (
+                    <span className="rating-breakdown__na">No aplica</span>
+                  )}
                 </div>
                 <div className="rating-breakdown__row">
                   <span className="rating-breakdown__label">Historia</span>
-                  <span className="rating-breakdown__value">
-                    <StarRating value={game.ratings.story} size={16} />
-                    <span>{game.ratings.story} / 5</span>
-                  </span>
+                  {game.ratings.story !== null ? (
+                    <span className="rating-breakdown__value">
+                      <StarRating value={game.ratings.story} size={16} />
+                      <span>{game.ratings.story} / 5</span>
+                    </span>
+                  ) : (
+                    <span className="rating-breakdown__na">No aplica</span>
+                  )}
                 </div>
                 <div className="rating-breakdown__row">
                   <span className="rating-breakdown__label">Música</span>
-                  <span className="rating-breakdown__value">
-                    <StarRating value={game.ratings.music} size={16} />
-                    <span>{game.ratings.music} / 5</span>
-                  </span>
+                  {game.ratings.music !== null ? (
+                    <span className="rating-breakdown__value">
+                      <StarRating value={game.ratings.music} size={16} />
+                      <span>{game.ratings.music} / 5</span>
+                    </span>
+                  ) : (
+                    <span className="rating-breakdown__na">No aplica</span>
+                  )}
                 </div>
               </div>
             </section>

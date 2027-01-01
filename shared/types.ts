@@ -1,9 +1,9 @@
-export type GameStatus = 'played' | 'upcoming';
+export type GameStatus = 'played' | 'playing' | 'upcoming';
 
 export interface GameRatings {
-  gameplay: number;
-  story: number;
-  music: number;
+  gameplay: number | null;
+  story: number | null;
+  music: number | null;
 }
 
 export interface Game {
@@ -35,53 +35,5 @@ export interface CoverCandidate {
   title: string;
   coverUrl: string;
   source: 'Steam' | 'Wikipedia' | 'Nintendo';
-}
-
-export type AssistantRole = 'assistant' | 'user';
-
-export interface AssistantMessage {
-  role: AssistantRole;
-  content: string;
-}
-
-export type AssistantField =
-  | 'title'
-  | 'gameplay'
-  | 'story'
-  | 'music'
-  | 'playedDate'
-  | 'platform'
-  | 'genre'
-  | 'notes';
-
-export interface AssistantDraft {
-  title?: string;
-  platform?: string;
   genre?: string;
-  genreAsked?: boolean;
-  playedDate?: string;
-  ratings?: {
-    gameplay?: number;
-    story?: number;
-    music?: number;
-  };
-  notes?: string;
-  notesAsked?: boolean;
-  coverUrl?: string;
-}
-
-export interface AssistantTurnRequest {
-  messages: AssistantMessage[];
-  draft?: AssistantDraft;
-}
-
-export interface AssistantTurnResponse {
-  reply: string;
-  draft: AssistantDraft;
-  nextField: AssistantField | 'confirm';
-  missingFields: AssistantField[];
-  coverCandidates: CoverCandidate[];
-  readyToSave: boolean;
-  shouldSaveNow: boolean;
-  mode: 'local' | 'ollama' | 'gemini';
 }

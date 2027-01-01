@@ -7,6 +7,7 @@ interface UseCoverSearchOptions {
   autoSearch: boolean;
   initialManualCoverTouched: boolean;
   onAutoSelectCover: (coverUrl: string) => void;
+  onAutoGenre?: (genre: string) => void;
 }
 
 export function useCoverSearch({
@@ -14,6 +15,7 @@ export function useCoverSearch({
   autoSearch,
   initialManualCoverTouched,
   onAutoSelectCover,
+  onAutoGenre,
 }: UseCoverSearchOptions) {
   const [candidates, setCandidates] = useState<CoverCandidate[]>([]);
   const [searchingCovers, setSearchingCovers] = useState(false);
@@ -23,6 +25,8 @@ export function useCoverSearch({
   const abortRef = useRef<AbortController | null>(null);
   const onAutoSelectRef = useRef(onAutoSelectCover);
   onAutoSelectRef.current = onAutoSelectCover;
+  const onAutoGenreRef = useRef(onAutoGenre);
+  onAutoGenreRef.current = onAutoGenre;
 
   const markCoverTouched = useCallback(() => {
     manualCoverTouchedRef.current = true;
@@ -51,6 +55,10 @@ export function useCoverSearch({
         setCoverStatus(`Se encontraron ${results.length} portadas. Pulsa una para elegirla.`);
         if (autoPickFirst && !manualCoverTouchedRef.current) {
           onAutoSelectRef.current(results[0].coverUrl);
+        }
+        const detectedGenre = results[0]?.genre || results.find((r) => r.genre)?.genre;
+        if (detectedGenre) {
+          onAutoGenreRef.current?.(detectedGenre);
         }
       }
     } catch (err) {

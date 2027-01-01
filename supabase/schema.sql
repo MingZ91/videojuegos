@@ -6,11 +6,11 @@ create table if not exists public.games (
   title text not null,
   platform text not null,
   genre text not null default '',
-  status text not null default 'played' check (status in ('played', 'upcoming')),
+  status text not null default 'played' check (status in ('played', 'playing', 'upcoming')),
   played_date date,
-  rating_gameplay smallint not null check (rating_gameplay between 1 and 5),
-  rating_story smallint not null check (rating_story between 1 and 5),
-  rating_music smallint not null check (rating_music between 1 and 5),
+  rating_gameplay smallint check (rating_gameplay between 1 and 5),
+  rating_story smallint check (rating_story between 1 and 5),
+  rating_music smallint check (rating_music between 1 and 5),
   notes text not null default '',
   cover_url text not null default '',
   created_at timestamptz not null default now(),
@@ -28,8 +28,15 @@ alter table public.games enable row level security;
 -- Migración para tablas ya existentes:
 alter table public.games
   add column if not exists status text not null default 'played'
-  check (status in ('played', 'upcoming'));
+  check (status in ('played', 'playing', 'upcoming'));
+alter table public.games drop constraint if exists games_status_check;
+alter table public.games
+  add constraint games_status_check
+  check (status in ('played', 'playing', 'upcoming'));
 alter table public.games alter column played_date drop not null;
 create index if not exists games_status_idx on public.games (status);
 alter table public.games add column if not exists genre text not null default '';
 create index if not exists games_genre_idx on public.games (genre);
+alter table public.games alter column rating_gameplay drop not null;
+alter table public.games alter column rating_story drop not null;
+alter table public.games alter column rating_music drop not null;
