@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import type { Game, GameInput, GameStatus } from '../../shared/types.js';
-import { clampRating, normalizeGameStatus } from './validation.js';
+import type { Game, GameInput, GameStatus, GameTier } from '../../shared/types.js';
+import { clampRating, normalizeGameStatus, normalizeGameTier } from './validation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
@@ -40,6 +40,7 @@ export async function readGamesFromJson(): Promise<Game[]> {
         ...g,
         genre: typeof g.genre === 'string' ? g.genre : '',
         status: normalizeGameStatus(g.status),
+        tier: normalizeGameTier(g.tier),
         playedDate: typeof g.playedDate === 'string' ? g.playedDate : '',
         ratings: {
           gameplay: clampRating(rawRatings.gameplay),
@@ -66,6 +67,7 @@ export async function createGameInJson(input: GameInput): Promise<Game> {
     platform: input.platform,
     genre,
     status,
+    tier: input.tier ?? null,
     playedDate: input.playedDate,
     ratings: input.ratings,
     notes: input.notes ?? '',
@@ -95,10 +97,29 @@ export async function updateGameInJson(
     platform: input.platform,
     genre,
     status,
+    tier: input.tier !== undefined ? input.tier : games[index].tier,
     playedDate: input.playedDate,
     ratings: input.ratings,
     notes: input.notes ?? '',
     coverUrl: input.coverUrl ?? '',
+    updatedAt: new Date().toISOString(),
+  };
+  games[index] = updated;
+  await writeGamesToJson(games);
+  return updated;
+}
+
+export async function updateGameTierInJson(
+  id: string,
+  tier: GameTier | null,
+): Promise<Game | null> {
+  const games = await readGamesFromJson();
+  const index = games.findIndex((g) => g.id === id);
+  if (index === -1) return null;
+
+  const updated: Game = {
+    ...games[index],
+    tier,
     updatedAt: new Date().toISOString(),
   };
   games[index] = updated;

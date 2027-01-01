@@ -28,3 +28,5 @@ export const DEFAULT_GENRES = [
   'Mundo abierto',
   'Otro',
 ] as const;
+
+export const GAME_TIERS = ['S', 'A', 'B', 'C', 'D'] as const;

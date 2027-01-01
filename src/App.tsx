@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FilterBar } from './components/FilterBar';
 import { GameDetailDrawer } from './components/GameDetailDrawer';
 import { GameFormModal } from './components/GameFormModal';
 import { GameGrid } from './components/GameGrid';
 import { Header } from './components/Header';
+import { TierListView } from './components/TierListView';
 import { useGameFilters } from './hooks/useGameFilters';
 import { useGames } from './hooks/useGames';
 import type { Game, GameInput, GameStatus } from './types';
 
 export function App() {
-  const { games, loading, error, saveGame, deleteGame } = useGames();
+  const { games, loading, error, saveGame, deleteGame, updateGameTier } = useGames();
   const {
     activeTab,
     searchQuery,
@@ -31,6 +32,11 @@ export function App() {
     availableGenres,
     filteredAndSortedGames,
   } = useGameFilters(games);
+
+  const rankedGames = useMemo(
+    () => playedGames.filter((g) => g.tier !== null).length,
+    [playedGames],
+  );
 
   const [activeGame, setActiveGame] = useState<Game | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -79,6 +85,7 @@ export function App() {
         activeTab={activeTab}
         totalGames={sectionGames.length}
         visibleGames={filteredAndSortedGames.length}
+        rankedGames={rankedGames}
         onAddGame={handlePrimaryAddAction}
       />
 
@@ -106,23 +113,36 @@ export function App() {
             <span>Próximos juegos</span>
             <span className="section-tab__count tabular">{upcomingGames.length}</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-tierlist"
+            aria-selected={activeTab === 'tierlist'}
+            className={`section-tab ${activeTab === 'tierlist' ? 'section-tab--active' : ''}`}
+            onClick={() => handleTabChange('tierlist')}
+          >
+            <span>Tier List</span>
+            <span className="section-tab__count tabular">{playedGames.length}</span>
+          </button>
         </div>
 
-        <FilterBar
-          section={activeTab}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          selectedPlatform={selectedPlatform}
-          platforms={availablePlatforms}
-          onPlatformChange={setSelectedPlatform}
-          selectedGenre={selectedGenre}
-          genres={availableGenres}
-          onGenreChange={setSelectedGenre}
-          selectedRating={selectedRating}
-          onRatingChange={setSelectedRating}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-        />
+        {activeTab !== 'tierlist' && (
+          <FilterBar
+            section={activeTab}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedPlatform={selectedPlatform}
+            platforms={availablePlatforms}
+            onPlatformChange={setSelectedPlatform}
+            selectedGenre={selectedGenre}
+            genres={availableGenres}
+            onGenreChange={setSelectedGenre}
+            selectedRating={selectedRating}
+            onRatingChange={setSelectedRating}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+          />
+        )}
 
         {error && <div className="status-banner">{error}</div>}
 
@@ -130,6 +150,13 @@ export function App() {
           <div className="empty-state">
             <p className="empty-state__text">Cargando tu biblioteca...</p>
           </div>
+        ) : activeTab === 'tierlist' ? (
+          <TierListView
+            games={playedGames}
+            onChangeTier={updateGameTier}
+            onSelectGame={setActiveGame}
+            onAddGame={handlePrimaryAddAction}
+          />
         ) : (
           <GameGrid
             games={filteredAndSortedGames}

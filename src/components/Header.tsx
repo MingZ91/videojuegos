@@ -1,10 +1,11 @@
 import { Plus } from 'lucide-react';
-import type { GameStatus } from '../types';
+import type { ActiveSection } from '../types';
 
 interface HeaderProps {
-  activeTab: GameStatus;
+  activeTab: ActiveSection;
   totalGames: number;
   visibleGames: number;
+  rankedGames?: number;
   onAddGame: () => void;
 }
 
@@ -12,17 +13,27 @@ export function Header({
   activeTab,
   totalGames,
   visibleGames,
+  rankedGames = 0,
   onAddGame,
 }: HeaderProps) {
-  const emptyText =
-    activeTab === 'upcoming' ? 'Sin próximos juegos' : 'Sin juegos registrados';
+  let countText: string;
 
-  const countText =
-    totalGames === 0
-      ? emptyText
-      : visibleGames === totalGames
-        ? `${totalGames} ${totalGames === 1 ? 'juego' : 'juegos'}`
-        : `${visibleGames} de ${totalGames} juegos`;
+  if (activeTab === 'tierlist') {
+    countText =
+      totalGames === 0
+        ? 'Sin juegos jugados'
+        : `${rankedGames} de ${totalGames} clasificados`;
+  } else {
+    const emptyText =
+      activeTab === 'upcoming' ? 'Sin próximos juegos' : 'Sin juegos registrados';
+
+    countText =
+      totalGames === 0
+        ? emptyText
+        : visibleGames === totalGames
+          ? `${totalGames} ${totalGames === 1 ? 'juego' : 'juegos'}`
+          : `${visibleGames} de ${totalGames} juegos`;
+  }
 
   const actionLabel = activeTab === 'upcoming' ? 'Añadir próximo' : 'Añadir juego';
 

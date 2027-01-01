@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Game, GameInput, GameStatus } from '../../shared/types.js';
-import { clampRating, normalizeGameStatus } from './validation.js';
+import type { Game, GameInput, GameStatus, GameTier } from '../../shared/types.js';
+import { clampRating, normalizeGameStatus, normalizeGameTier } from './validation.js';
 
 export interface SupabaseGameRow {
   id: string;
@@ -9,6 +9,7 @@ export interface SupabaseGameRow {
   platform: string;
   genre?: string | null;
   status?: GameStatus | null;
+  tier?: GameTier | null;
   played_date: string | null;
   rating_gameplay: number | null;
   rating_story: number | null;
@@ -33,6 +34,7 @@ export function mapRowToGameRecord(row: SupabaseGameRow): Game {
     platform: row.platform,
     genre: row.genre ?? '',
     status: normalizeGameStatus(row.status),
+    tier: normalizeGameTier(row.tier),
     playedDate: row.played_date ?? '',
     ratings: {
       gameplay: clampRating(row.rating_gameplay),
@@ -78,6 +80,7 @@ export async function createGameInSupabase(
       platform: input.platform,
       genre,
       status,
+      tier: input.tier ?? null,
       played_date: input.playedDate || null,
       rating_gameplay: input.ratings.gameplay,
       rating_story: input.ratings.story,
@@ -109,19 +112,55 @@ export async function updateGameInSupabase(
   const status: GameStatus = input.status ?? 'played';
   const genre = input.genre ?? '';
 
+  const updatePayload: Record<string, unknown> = {
+    title: input.title,
+    platform: input.platform,
+    genre,
+    status,
+    played_date: input.playedDate || null,
+    rating_gameplay: input.ratings.gameplay,
+    rating_story: input.ratings.story,
+    rating_music: input.ratings.music,
+    notes: input.notes ?? '',
+    cover_url: input.coverUrl ?? '',
+    updated_at: new Date().toISOString(),
+  };
+
+  if (input.tier !== undefined) {
+    updatePayload.tier = input.tier;
+  }
+
+  const { data, error } = await supabase
+    .from('games')
+    .update(updatePayload)
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return mapRowToGameRecord(data as SupabaseGameRow);
+}
+
+export async function updateGameTierInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  tier: GameTier | null,
+): Promise<Game | null> {
+  if (!isValidUuid(id)) {
+    return null;
+  }
+
   const { data, error } = await supabase
     .from('games')
     .update({
-      title: input.title,
-      platform: input.platform,
-      genre,
-      status,
-      played_date: input.playedDate || null,
-      rating_gameplay: input.ratings.gameplay,
-      rating_story: input.ratings.story,
-      rating_music: input.ratings.music,
-      notes: input.notes ?? '',
-      cover_url: input.coverUrl ?? '',
+      tier,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

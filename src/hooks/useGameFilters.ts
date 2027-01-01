@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   getAverageRating,
+  type ActiveSection,
   type Game,
-  type GameStatus,
   type RatingFilterOption,
   type SortOption,
 } from '../types';
 
 export function useGameFilters(games: Game[]) {
-  const [activeTab, setActiveTab] = useState<GameStatus>('played');
+  const [activeTab, setActiveTab] = useState<ActiveSection>('played');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('');
@@ -95,7 +95,7 @@ export function useGameFilters(games: Game[]) {
     setSelectedRating('');
   }, []);
 
-  const handleTabChange = useCallback((nextTab: GameStatus) => {
+  const handleTabChange = useCallback((nextTab: ActiveSection) => {
     setActiveTab((current) => {
       if (nextTab === current) return current;
       setSelectedPlatform('');

@@ -7,7 +7,9 @@ import {
   getStorageMode,
   readGames,
   updateGame,
+  updateGameTier,
   validateGameInput,
+  validateGameTierInput,
 } from './storage.js';
 import { searchGameCovers } from './coverSearch.js';
 import { formatStorageError } from './storage/errors.js';
@@ -68,6 +70,27 @@ app.put('/api/games/:id', async (req, res) => {
     res
       .status(500)
       .json({ error: formatStorageError(err, 'No se pudo actualizar el juego.') });
+  }
+});
+
+app.patch('/api/games/:id/tier', async (req, res) => {
+  const validated = validateGameTierInput(req.body);
+  if (!validated.ok) {
+    res.status(400).json({ error: validated.error });
+    return;
+  }
+  try {
+    const updated = await updateGameTier(req.params.id, validated.tier);
+    if (!updated) {
+      res.status(404).json({ error: 'Juego no encontrado.' });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    console.error('[api/games/tier]', err);
+    res
+      .status(500)
+      .json({ error: formatStorageError(err, 'No se pudo actualizar el tier del juego.') });
   }
 });
 

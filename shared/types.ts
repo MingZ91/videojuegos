@@ -1,4 +1,5 @@
 export type GameStatus = 'played' | 'playing' | 'upcoming';
+export type GameTier = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export interface GameRatings {
   gameplay: number | null;
@@ -12,6 +13,7 @@ export interface Game {
   platform: string;
   genre: string;
   status: GameStatus;
+  tier: GameTier | null;
   playedDate: string;
   ratings: GameRatings;
   notes: string;
@@ -25,6 +27,7 @@ export interface GameInput {
   platform: string;
   genre?: string;
   status?: GameStatus;
+  tier?: GameTier | null;
   playedDate: string;
   ratings: GameRatings;
   notes?: string;

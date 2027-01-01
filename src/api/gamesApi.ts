@@ -1,4 +1,4 @@
-import type { CoverCandidate, Game, GameInput } from '../types';
+import type { CoverCandidate, Game, GameInput, GameTier } from '../types';
 
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -44,6 +44,18 @@ export async function deleteGameApi(id: string): Promise<void> {
   if (!res.ok) {
     throw new Error('No se pudo eliminar el juego.');
   }
+}
+
+export async function updateGameTierApi(
+  id: string,
+  tier: GameTier | null,
+): Promise<Game> {
+  const res = await fetch(`/api/games/${encodeURIComponent(id)}/tier`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tier }),
+  });
+  return parseJson<Game>(res);
 }
 
 export async function searchCoversApi(query: string, signal?: AbortSignal): Promise<CoverCandidate[]> {

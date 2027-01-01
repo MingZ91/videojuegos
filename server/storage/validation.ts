@@ -1,4 +1,4 @@
-import type { GameInput, GameStatus } from '../../shared/types.js';
+import type { GameInput, GameStatus, GameTier } from '../../shared/types.js';
 
 export function clampRating(value: unknown): number | null {
   if (
@@ -20,6 +20,41 @@ export function normalizeGameStatus(value: unknown): GameStatus {
   if (value === 'playing') return 'playing';
   if (value === 'upcoming') return 'upcoming';
   return 'played';
+}
+
+export function normalizeGameTier(value: unknown): GameTier | null {
+  if (
+    value === 'S' ||
+    value === 'A' ||
+    value === 'B' ||
+    value === 'C' ||
+    value === 'D'
+  ) {
+    return value;
+  }
+  return null;
+}
+
+export function validateGameTierInput(
+  body: unknown,
+): { ok: true; tier: GameTier | null } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object') {
+    return { ok: false, error: 'El tier debe ser S, A, B, C, D o vacío.' };
+  }
+  const rawTier = (body as Record<string, unknown>).tier;
+  if (rawTier === null || rawTier === '') {
+    return { ok: true, tier: null };
+  }
+  if (
+    rawTier === 'S' ||
+    rawTier === 'A' ||
+    rawTier === 'B' ||
+    rawTier === 'C' ||
+    rawTier === 'D'
+  ) {
+    return { ok: true, tier: rawTier };
+  }
+  return { ok: false, error: 'El tier debe ser S, A, B, C, D o vacío.' };
 }
 
 export function validateGameInput(
@@ -69,6 +104,15 @@ export function validateGameInput(
   const notes = typeof input.notes === 'string' ? input.notes : '';
   const genre = typeof input.genre === 'string' ? input.genre.trim() : '';
 
+  let tier: GameTier | null | undefined = undefined;
+  if (input.tier !== undefined) {
+    const validatedTier = validateGameTierInput({ tier: input.tier });
+    if (!validatedTier.ok) {
+      return { ok: false, error: validatedTier.error };
+    }
+    tier = validatedTier.tier;
+  }
+
   return {
     ok: true,
     data: {
@@ -76,6 +120,7 @@ export function validateGameInput(
       platform,
       genre,
       status,
+      tier,
       playedDate,
       ratings: {
         gameplay: clampRating(rawRatings.gameplay),

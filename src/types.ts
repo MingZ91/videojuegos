@@ -4,11 +4,14 @@ export type {
   GameInput,
   GameRatings,
   GameStatus,
+  GameTier,
 } from '../shared/types';
 
-export { DEFAULT_GENRES, DEFAULT_PLATFORMS } from '../shared/constants';
+export { DEFAULT_GENRES, DEFAULT_PLATFORMS, GAME_TIERS } from '../shared/constants';
 
 import type { GameRatings } from '../shared/types';
+
+export type ActiveSection = 'played' | 'upcoming' | 'tierlist';
 
 export type SortOption = 'date-desc' | 'date-asc' | 'alpha-asc' | 'alpha-desc';
 

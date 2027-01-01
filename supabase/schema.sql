@@ -7,6 +7,7 @@ create table if not exists public.games (
   platform text not null,
   genre text not null default '',
   status text not null default 'played' check (status in ('played', 'playing', 'upcoming')),
+  tier text check (tier in ('S', 'A', 'B', 'C', 'D')),
   played_date date,
   rating_gameplay smallint check (rating_gameplay between 1 and 5),
   rating_story smallint check (rating_story between 1 and 5),
@@ -40,3 +41,5 @@ create index if not exists games_genre_idx on public.games (genre);
 alter table public.games alter column rating_gameplay drop not null;
 alter table public.games alter column rating_story drop not null;
 alter table public.games alter column rating_music drop not null;
+alter table public.games
+  add column if not exists tier text check (tier in ('S', 'A', 'B', 'C', 'D'));
